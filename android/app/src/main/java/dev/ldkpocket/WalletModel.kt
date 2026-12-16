@@ -1,0 +1,161 @@
+package dev.ldkpocket
+
+import android.os.SystemClock
+import androidx.compose.runtime.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import javax.crypto.Cipher
+import kotlinx.coroutines.*
+import uniffi.pocket.*
+
+internal class WalletModel : ViewModel() {
+    var envelope by mutableStateOf<ByteArray?>(null)
+    var ready by mutableStateOf(false)
+    var balances by mutableStateOf<Balances?>(null)
+    var wallet by mutableStateOf<Wallet?>(null)
+    var page by mutableStateOf(Page.HOME)
+    var settings by mutableStateOf<Preferences?>(null)
+    var items by mutableStateOf(listOf<ActivityItem>())
+    var review by mutableStateOf<Review?>(null)
+    var codes by mutableStateOf(listOf<PaymentCode>())
+    var pending by mutableStateOf("")
+    var hint by mutableStateOf<PaymentHint?>(null)
+    var masked by mutableStateOf<Boolean?>(null)
+    var attempt by mutableStateOf<String?>(null)
+    var previous = emptyList<String>()
+    var result by mutableStateOf<ActivityItem?>(null)
+    var scanned by mutableStateOf<Wallet?>(null)
+        private set
+    var message by mutableStateOf("")
+    var busy by mutableStateOf(false)
+    var session by mutableIntStateOf(0)
+
+    val lockPolicy = LockPolicy(SystemClock::elapsedRealtime)
+    private var lockTimer: Job? = null
+    private var operation: Job? = null
+    private var saving = false
+
+    fun updateScanned(candidate: Wallet?) {
+        if (scanned !== candidate) scanned?.close()
+        scanned = candidate
+    }
+
+    fun takeScanned(): Wallet? {
+        val current = scanned
+        scanned = null
+        return current
+    }
+
+    fun navigate(to: Page, clearMessage: Boolean = true) {
+        page = to
+        if (clearMessage) message = ""
+        if (to != Page.REVIEW) {
+            review?.close()
+            review = null
+        }
+        if (to != Page.CODE) codes = emptyList()
+        if (to == Page.HOME) {
+            pending = ""
+            hint = null
+            attempt = null
+            result = null
+            previous = emptyList()
+        }
+    }
+
+    fun runOperation(clearMessage: Boolean = true, block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        if (clearMessage) message = ""
+        operation = viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (clearMessage || message.isEmpty()) {
+                    message =
+                        when (e) {
+                            is PocketException,
+                            is UnlockFailure -> e.message.orEmpty()
+                            else -> "Operation failed. Check system authentication and device storage."
+                        }
+                }
+            } finally {
+                if (isActive) busy = false
+            }
+        }
+    }
+
+    suspend fun sealAndSave(candidate: Wallet, path: String, cipher: Cipher) {
+        val plain = candidate.exportForEncryption()
+        val sealedData =
+            try {
+                cipher.iv + cipher.doFinal(plain)
+            } finally {
+                plain.fill(0)
+            }
+        saving = true
+        try {
+            withContext(NonCancellable) {
+                withContext(Dispatchers.IO) { saveSealed(path, sealedData) }
+                envelope = sealedData
+            }
+        } finally {
+            saving = false
+            if (!currentCoroutineContext().isActive) busy = false
+        }
+        currentCoroutineContext().ensureActive()
+    }
+
+    fun lock() {
+        lockTimer?.cancel()
+        lockTimer = null
+        operation?.cancel()
+        operation = null
+        lockPolicy.reset()
+        masked = null
+        settings = null
+        items = emptyList()
+        navigate(Page.HOME)
+        updateScanned(null)
+        wallet?.close()
+        wallet = null
+        balances = null
+        busy = saving
+        session++
+        message = ""
+    }
+
+    fun onActivityStop(changingConfigurations: Boolean) {
+        val decision =
+            lockPolicy.onStop(
+                timeoutSeconds = settings?.timeoutSeconds?.toLong() ?: 0L,
+                busy = busy,
+                saving = saving,
+                changingConfigurations = changingConfigurations,
+            )
+        when (decision.action) {
+            LockAction.NONE -> Unit
+            LockAction.LOCK_NOW -> lock()
+            LockAction.SCHEDULE -> {
+                lockTimer?.cancel()
+                lockTimer = viewModelScope.launch {
+                    delay(decision.delayMillis)
+                    lock()
+                }
+            }
+        }
+    }
+
+    fun onActivityStart() {
+        lockTimer?.cancel()
+        lockTimer = null
+        if (lockPolicy.onStart()) lock()
+    }
+
+    override fun onCleared() {
+        lock()
+        super.onCleared()
+    }
+}

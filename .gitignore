@@ -1,0 +1,14 @@
+/result*
+/target/
+.gradle/
+.kotlin/
+.ruff_cache/
+**/build/
+local.properties
+*.jks
+*.keystore
+*.redb
+*.macaroon
+*.pem
+*.crt
+*.apk

@@ -1,0 +1,39 @@
+package dev.ldkpocket
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import java.io.File
+import org.junit.Rule
+import org.junit.Test
+
+class VisualTest {
+    @get:Rule val ui = createAndroidComposeRule<GalleryActivity>()
+
+    @Test
+    fun gallery() {
+        val dir = File(ui.activity.cacheDir, "visual").apply { mkdirs() }
+        for (dark in listOf(false, true)) {
+            val theme = if (dark) "dark" else "light"
+            for (scene in GalleryActivity.Scene.entries) {
+                ui.runOnUiThread {
+                    ui.activity.dark = dark
+                    ui.activity.scene = scene
+                }
+                ui.waitForIdle()
+                ui.onNodeWithText(
+                        "DEMO   /   " + scene.name + "   ·   " + if (dark) "Dark" else "Light"
+                    )
+                    .assertExists()
+                if (scene == GalleryActivity.Scene.MASKED) {
+                    ui.onNodeWithText("₿", substring = true).assertDoesNotExist()
+                }
+                val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
+                File(dir, "$theme-${scene.name.lowercase()}.png").outputStream().use {
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+# Stage only a verified, externally signed release here.
+release_source: ./ldk-pocket-arm64.apk
+name: LDK Pocket
+summary: Send and receive Bitcoin through your LDK Server node.
+description: |
+  An experimental Android companion for one LDK Server node. Pair using a
+  dedicated device credential over HTTPS or embedded Tor. Pay BOLT11 invoices,
+  BOLT12 offers and on-chain addresses. Activity and private notes stay on
+  your phone. Incoming on-chain history requires a trusted chain backend.
+
+  Requires ARM64 Android 11 or later and a system screen lock.
+  Use disposable regtest funds during evaluation.
+release_notes: ./release-notes.md
+tags:
+  - bitcoin
+  - lightning

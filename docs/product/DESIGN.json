@@ -1,0 +1,8 @@
+{
+  "light": {"surface":"#FCFCFA","ink":"#181918","muted":"#636660","well":"#EFEFEB","positive":"#087750","link":"#A63E00"},
+  "dark": {"surface":"#101110","ink":"#F7F7F3","muted":"#ADB1AA","well":"#212320","positive":"#63D7A9","link":"#FFAB67"},
+  "action":"#FF913D","actionInk":"#191915",
+  "spacingDp":[4,8,12,16,20,24,32],
+  "maxWidthDp":520,"minTargetDp":48,"primaryHeightDp":56,
+  "typeSp":{"amount":46,"heading":28,"body":16,"label":14,"caption":12}
+}

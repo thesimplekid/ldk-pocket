@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = ["crates/pocket"]
+
+[profile.dev.package.lightning]
+debug = 0
+
+[profile.release.package.lightning]
+opt-level = 1
