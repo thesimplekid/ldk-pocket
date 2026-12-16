@@ -76,7 +76,6 @@ class GalleryActivity : ComponentActivity() {
             "Unified" to null,
             "BOLT11" to PaymentMethod.BOLT11,
             "BOLT12" to PaymentMethod.BOLT12,
-            "On-chain" to PaymentMethod.ONCHAIN,
         ).map { (label, method) ->
             PaymentCode(label, "DEMO ONLY · $label · No payment possible", method, null, "₿2,100")
         }

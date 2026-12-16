@@ -16,7 +16,7 @@ Both direct and Arti streams use Rust TLS, server name validation and the suppli
 
 Lightning balances represent total claimable funds. Routing can limit spending. On-chain balances exclude unavailable funds and reserves. See the [response schema](https://github.com/lightningdevkit/ldk-server/blob/350a597a68c959fe890ea52191d412198ce538ae/ldk-server-grpc/src/proto/api.proto). Display uses [BIP 177](https://bips.dev/177/) units such as ₿10,000. Wire units remain unchanged.
 
-- BOLT11 requests last one hour. Individual offers use a 24-hour expiry. The reusable personal offer is amountless. Unified requests include the individual payment formats.
+- BOLT11 requests last one hour. Individual offers use a 24-hour expiry. The reusable personal offer is amountless. Unified requests combine BOLT12 and BOLT11 without an address. Only On-chain requests an address from the node.
 - Review is bound to the profile and expires within five minutes. The default Lightning fee cap is ₿10. Optional chain estimates target 24, 6 or 1 blocks. The node chooses the final transaction and fee.
 - Confirmation reserves a local row before submitting. A positive reply supplies a payment ID or transaction ID. Ambiguous sends stay Unknown and block another attempt with the same reference. The operator must check the node. Without a returned identifier Pocket cannot safely resolve such attempts.
 - ListPayments can expose unrelated node activity to the client. Rust filters paginated replies in memory. Outgoing rows require a send response. Incoming Lightning rows require a local invoice hash or offer ID. Each payment ID on a reusable offer is distinct. This is local attribution, with no server-enforced account boundary.

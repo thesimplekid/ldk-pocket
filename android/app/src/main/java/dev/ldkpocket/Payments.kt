@@ -319,8 +319,8 @@ internal fun ReceiveForm(
             ReceiveMode.UNIFIED to "Unified",
             ReceiveMode.INVOICE to "BOLT11",
             ReceiveMode.OFFER to "BOLT12",
-            ReceiveMode.ADDRESS to "On-chain",
             ReceiveMode.PERSONAL to "Personal offer",
+            ReceiveMode.ADDRESS to "On-chain",
         ),
         mode,
     ) {
@@ -329,7 +329,8 @@ internal fun ReceiveForm(
     if (mode == ReceiveMode.PERSONAL)
         Hint("Share this reusable BOLT12 offer to receive any amount.")
     else {
-        if (mode == ReceiveMode.UNIFIED) Hint("One code for BOLT12, BOLT11 and on-chain payments.")
+        if (mode == ReceiveMode.UNIFIED)
+            Hint("One Lightning code for BOLT11 and BOLT12.")
         Figure(if (amount.isEmpty()) "Any amount" else "₿$amount", false)
         Keypad(amount) { amount = it }
         TextButton({ more = !more }) { Text(if (more) "Hide details" else "Add details") }
@@ -339,7 +340,7 @@ internal fun ReceiveForm(
             Field("Private note", note) { note = it }
         }
     }
-    if (settings.backend.isBlank() && mode in listOf(ReceiveMode.UNIFIED, ReceiveMode.ADDRESS))
+    if (settings.backend.isBlank() && mode == ReceiveMode.ADDRESS)
         Hint("Connect a chain server in Settings to track on-chain receipts.")
     Primary(if (mode == ReceiveMode.PERSONAL) "Show personal offer" else "Create request", !busy) {
         create(mode, amount, if (mode == ReceiveMode.ADDRESS) "" else description, note)

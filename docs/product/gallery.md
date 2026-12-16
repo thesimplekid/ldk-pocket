@@ -24,7 +24,7 @@ Scan, paste or select a QR image. Rust selects the payment method and identifies
 
 ## Receive
 
-Unified is the default. Choose an individual method when the payer needs one. The QR stays still on white in both themes. A receipt appears only when the open request matches a newly recorded payment.
+Unified combines BOLT11 and BOLT12 by default. Select On-chain to generate an address. The QR stays still on white in both themes. A receipt appears only when the open request matches a newly recorded payment.
 
 | Create a request | Share a code | Receipt |
 |:--|:--|:--|

@@ -16,6 +16,10 @@ fn now() -> u64 {
         .as_secs()
 }
 
+fn btc_amount(msat: u64) -> String {
+    Amount::from_sat(msat / 1000).to_string_in(bitcoin::Denomination::Bitcoin)
+}
+
 fn units(input: &str) -> Result<Option<u64>, Error> {
     let n = input.trim();
     if n.is_empty() {
@@ -457,7 +461,7 @@ impl Wallet {
         } else {
             (description, note)
         };
-        let all = mode == ReceiveMode::Unified;
+        let unified = mode == ReceiveMode::Unified;
         let (codes, new_requests, new_personal) = self.run(async {
             let mut session = self.session().await?;
             let net = self.verify_node_in(&mut session).await?;
@@ -490,7 +494,7 @@ impl Wallet {
                 Ok(())
             };
 
-            if all || mode == ReceiveMode::Invoice {
+            if unified || mode == ReceiveMode::Invoice {
                 let result = session
                     .call(api::Bolt11ReceiveRequest {
                         amount_msat,
@@ -515,7 +519,7 @@ impl Wallet {
                 }
                 add(PaymentMethod::Bolt11, result.payment_hash, result.invoice)?;
             }
-            if all || personal || mode == ReceiveMode::Offer {
+            if unified || personal || mode == ReceiveMode::Offer {
                 let result = session
                     .call(api::Bolt12ReceiveRequest {
                         amount_msat,
@@ -534,48 +538,37 @@ impl Wallet {
                 }
                 add(PaymentMethod::Bolt12, result.offer_id, result.offer)?;
             }
-            if all || mode == ReceiveMode::Address {
+            if mode == ReceiveMode::Address {
                 let result = session.call(api::OnchainReceiveRequest {}).await?;
                 let address = Address::from_str(&result.address)
                     .map_err(|_| Error::Request)?
                     .require_network(net)
                     .map_err(|_| Error::Network)?
                     .to_string();
-                let suffix = amount_msat
-                    .map(|n| {
-                        format!(
-                            "amount={}",
-                            Amount::from_sat(n / 1000).to_string_in(bitcoin::Denomination::Bitcoin)
-                        )
-                    })
-                    .unwrap_or_default();
-                let text = if suffix.is_empty() {
-                    address.clone()
-                } else {
-                    format!("bitcoin:{address}?{suffix}")
+                let text = match amount_msat {
+                    Some(n) => format!("bitcoin:{address}?amount={}", btc_amount(n)),
+                    None => address.clone(),
                 };
-                add(PaymentMethod::Onchain, address.clone(), text)?;
-                if all {
-                    let prefix = if suffix.is_empty() {
-                        suffix
-                    } else {
-                        format!("{suffix}&")
-                    };
-                    let text = format!(
-                        "bitcoin:{address}?{prefix}lno={}&lightning={}",
-                        codes[1].text, codes[0].text
-                    );
-                    codes.insert(
-                        0,
-                        PaymentCode {
-                            method: None,
-                            request_id: None,
-                            value: amount_msat.map(display),
-                            label: "Unified".into(),
-                            text,
-                        },
-                    );
-                }
+                add(PaymentMethod::Onchain, address, text)?;
+            }
+            if unified {
+                let prefix = amount_msat
+                    .map(|n| format!("amount={}&", btc_amount(n)))
+                    .unwrap_or_default();
+                let text = format!(
+                    "bitcoin:?{prefix}lno={}&lightning={}",
+                    codes[1].text, codes[0].text
+                );
+                codes.insert(
+                    0,
+                    PaymentCode {
+                        method: None,
+                        request_id: None,
+                        value: amount_msat.map(display),
+                        label: "Unified".into(),
+                        text,
+                    },
+                );
             }
             Ok((codes, new_requests, new_personal))
         })?;

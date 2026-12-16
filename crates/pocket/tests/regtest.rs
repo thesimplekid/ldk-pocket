@@ -302,11 +302,18 @@ fn payments_on_regtest() {
     );
     send(offer.clone(), "500", PaymentMethod::Bolt12);
     send(offer, "750", PaymentMethod::Bolt12);
-    send(
-        receive(&b, ReceiveMode::Unified, "1000"),
-        "",
-        PaymentMethod::Bolt12,
+    let unified = receive(&b, ReceiveMode::Unified, "1000");
+    assert_eq!(unified.len(), 3);
+    assert_eq!(unified[1].method, Some(PaymentMethod::Bolt11));
+    assert_eq!(unified[2].method, Some(PaymentMethod::Bolt12));
+    assert_eq!(
+        unified[0].text,
+        format!(
+            "bitcoin:?amount=0.00001&lno={}&lightning={}",
+            unified[2].text, unified[1].text
+        )
     );
+    send(unified, "", PaymentMethod::Bolt12);
     send(
         receive(&b, ReceiveMode::Address, "5000"),
         "",

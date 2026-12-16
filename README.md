@@ -44,7 +44,7 @@ Scan the SVG, verify the destination and payment access, then authenticate with 
 
 - Amounts use BIP 177 units. ₿1 means one satoshi. Send accepts a scan, pasted text, QR image, payment link or shared text. Check the selected method, destination, amount and fee before confirming. A unified request prefers BOLT12, then BOLT11, then on-chain.
 - Tap the balances to hide or reveal them and activity amounts. Choose **Hide amounts after unlocking** in Settings to start each session masked. Payment entry, confirmation and shareable codes stay visible.
-- Receive offers a unified QR, individual formats and a reusable personal offer. Descriptions can be public. Notes stay on the phone.
+- Receive defaults to a unified BOLT11 and BOLT12 QR. Individual Lightning formats and a reusable personal offer are available. Only On-chain generates a new address. Descriptions can be public. Notes stay on the phone.
 - If a send is marked **Unknown**, check the node before any further payment. A lost reply can mean the node already sent funds. Pocket blocks another attempt to that destination while unresolved.
 - Incoming on-chain activity requires a trusted Esplora (`https://host/api`) or Electrum (`ssl://host:port`) backend in Settings. It can see transaction IDs for unrelated incoming node payments. Without a backend you can receive to an address and send at the node’s default fee rate.
 - The app locks when backgrounded by default. Settings allow a delay and separate authentication for sends. Optional background alerts need a second, independently issued `payments:read` macaroon. Alerts omit amounts.

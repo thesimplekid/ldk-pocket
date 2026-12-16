@@ -29,6 +29,10 @@ class VisualTest {
                 if (scene == GalleryActivity.Scene.MASKED) {
                     ui.onNodeWithText("₿", substring = true).assertDoesNotExist()
                 }
+                if (scene == GalleryActivity.Scene.RECEIVE) {
+                    ui.onNodeWithText("Unified").assertIsSelected()
+                    ui.onNodeWithText("Connect a chain server", substring = true).assertDoesNotExist()
+                }
                 val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
                 File(dir, "$theme-${scene.name.lowercase()}.png").outputStream().use {
                     check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
