@@ -90,7 +90,9 @@ class VisualTest {
                     ui.onNodeWithText("Payment pending").assertDoesNotExist()
                 }
                 if (scene == GalleryActivity.Scene.RECEIVE) {
-                    ui.onNodeWithText("Unified").assertIsSelected()
+                    ui.onNodeWithText("Lightning").assertHasClickAction()
+                    ui.onNodeWithText("Any amount").assertIsDisplayed()
+                    ui.onNodeWithText("On-chain").assertDoesNotExist()
                     ui.onNodeWithText("Connect a chain server", substring = true)
                         .assertDoesNotExist()
                 }

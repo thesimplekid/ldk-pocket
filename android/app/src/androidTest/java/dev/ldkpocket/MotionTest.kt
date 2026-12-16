@@ -72,13 +72,26 @@ class MotionTest {
     }
 
     @Test
+    fun receiveMethodIsExplicitAndPreservesAmount() {
+        ui.runOnUiThread { ui.activity.scene = GalleryActivity.Scene.RECEIVE }
+        ui.onNodeWithText("5").performScrollTo().performClick()
+        ui.onNodeWithText("Lightning").performScrollTo().performClick()
+        ui.onNodeWithText("BOLT11 invoice").assertExists()
+        ui.onNodeWithText("BOLT12 offer").assertExists()
+        ui.onNodeWithText("Personal offer").assertExists()
+        ui.onNodeWithText("On-chain").performScrollTo().performClick()
+        ui.onNodeWithText("₿5").assertExists()
+        ui.onNodeWithText("Connect a chain server", substring = true).assertExists()
+    }
+
+    @Test
     fun receiveDetailsKeepInputAcrossCollapse() {
         ui.runOnUiThread { ui.activity.scene = GalleryActivity.Scene.RECEIVE }
         ui.onNodeWithText("Add details").performScrollTo().performClick()
         ui.onNodeWithText("Private note").performScrollTo().performTextInput("demo note")
         ui.onNodeWithText("Hide details").performScrollTo().performClick()
         ui.onNodeWithText("demo note").assertDoesNotExist()
-        ui.onNodeWithText("Add details").performScrollTo().performClick()
+        ui.onNodeWithText("Edit details").performScrollTo().performClick()
         ui.onNodeWithText("demo note").assertExists()
     }
 

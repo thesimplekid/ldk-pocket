@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -19,11 +21,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.zxing.*
@@ -209,9 +213,16 @@ internal fun SendSheet(
 }
 
 @Composable
-private fun Keypad(value: String, update: (String) -> Unit) {
+private fun Keypad(
+    value: String,
+    plain: Boolean = false,
+    enabled: Boolean = true,
+    update: (String) -> Unit,
+) {
+    val compact = plain && LocalDensity.current.fontScale > 1.15f
+    val fill = if (plain) Color.Transparent else well
     val view = LocalView.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp)) {
         for (keys in listOf("123", "456", "789", "C0<")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (key in keys) {
@@ -228,25 +239,30 @@ private fun Keypad(value: String, update: (String) -> Unit) {
                                 }
                             )
                         },
-                        Modifier.weight(1f).heightIn(min = 56.dp).semantics {
-                            if (key == '<') contentDescription = "Delete digit"
-                            if (key == 'C') contentDescription = "Clear amount"
-                        },
+                        Modifier.weight(1f)
+                            .heightIn(min = if (compact) 50.dp else 56.dp)
+                            .semantics {
+                                if (key == '<') contentDescription = "Delete digit"
+                                if (key == 'C') contentDescription = "Clear amount"
+                            },
+                        contentPadding =
+                            if (compact) PaddingValues(0.dp)
+                            else ButtonDefaults.TextButtonContentPadding,
                         shape = RoundedCornerShape(18.dp),
                         colors =
                             ButtonDefaults.textButtonColors(
-                                containerColor = well,
-                                disabledContainerColor = well,
+                                containerColor = fill,
+                                disabledContainerColor = fill,
                             ),
-                        enabled = !key.isDigit() || value.length < 16,
+                        enabled = enabled && (!key.isDigit() || value.length < 16),
                     ) {
                         if (key == '<') Mark(Glyph.Delete, color = ink)
                         else
                             Text(
                                 key.toString(),
                                 color = if (key.isDigit() && value.length >= 16) muted else ink,
-                                fontSize = 23.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontSize = if (plain) 28.sp else 23.sp,
+                                fontWeight = if (plain) FontWeight.Normal else FontWeight.Medium,
                             )
                     }
                 }
@@ -311,50 +327,184 @@ internal fun ReviewScreen(summary: Summary, busy: Boolean, confirm: () -> Unit) 
     Primary("Pay ${summary.value}", !busy, Glyph.Send, click = confirm)
 }
 
+private data class ReceiveMethod(
+    val mode: ReceiveMode,
+    val title: String,
+    val detail: String,
+    val icon: Glyph,
+)
+
+private val receiveMethods =
+    listOf(
+        ReceiveMethod(
+            ReceiveMode.UNIFIED,
+            "Lightning",
+            "BOLT11 and BOLT12 in one QR code",
+            Glyph.Bolt,
+        ),
+        ReceiveMethod(
+            ReceiveMode.INVOICE,
+            "BOLT11 invoice",
+            "Single-use invoice · 1 hour",
+            Glyph.Bolt,
+        ),
+        ReceiveMethod(ReceiveMode.OFFER, "BOLT12 offer", "Lightning offer · 24 hours", Glyph.Bolt),
+        ReceiveMethod(
+            ReceiveMode.PERSONAL,
+            "Personal offer",
+            "Reusable BOLT12 offer for any amount",
+            Glyph.Repeat,
+        ),
+        ReceiveMethod(
+            ReceiveMode.ADDRESS,
+            "On-chain",
+            "Generate a new Bitcoin address",
+            Glyph.Chain,
+        ),
+    )
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReceiveForm(
+private fun ReceiveMethodSheet(
+    selected: ReceiveMethod,
+    dismiss: () -> Unit,
+    choose: (ReceiveMethod) -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Title("Receive with")
+            Column(Modifier.selectableGroup()) {
+                receiveMethods.forEach { method ->
+                    val chosen = method == selected
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (chosen) well else Color.Transparent)
+                            .selectable(chosen, role = Role.RadioButton) { choose(method) }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Mark(
+                            method.icon,
+                            color = if (chosen) MaterialTheme.colorScheme.primary else ink,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(method.title, fontWeight = FontWeight.SemiBold)
+                            Hint(method.detail)
+                        }
+                        if (chosen) Mark(Glyph.Check, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.ReceiveForm(
     settings: Preferences,
     busy: Boolean,
     last: () -> Unit,
     create: (ReceiveMode, String, String, String) -> Unit,
 ) {
-    var mode by remember { mutableStateOf(ReceiveMode.UNIFIED) }
+    var method by remember {
+        mutableStateOf(receiveMethods.single { it.mode == ReceiveMode.UNIFIED })
+    }
+    var choosing by remember { mutableStateOf(false) }
+    val mode = method.mode
+    val personal = mode == ReceiveMode.PERSONAL
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var more by remember { mutableStateOf(false) }
-    Title("Receive")
-    Options(
-        listOf(
-            ReceiveMode.UNIFIED to "Unified",
-            ReceiveMode.INVOICE to "BOLT11",
-            ReceiveMode.OFFER to "BOLT12",
-            ReceiveMode.PERSONAL to "Personal offer",
-            ReceiveMode.ADDRESS to "On-chain",
-        ),
-        mode,
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        mode = it
+        Title("Receive")
+        TextButton(last, enabled = !busy) { Text("Last request") }
     }
-    if (mode == ReceiveMode.PERSONAL)
-        Hint("Share this reusable BOLT12 offer to receive any amount.")
-    else {
-        if (mode == ReceiveMode.UNIFIED) Hint("One Lightning code for BOLT11 and BOLT12.")
-        Figure(if (amount.isEmpty()) "Any amount" else "₿$amount", false)
-        Keypad(amount) { amount = it }
-        TextButton({ more = !more }) { Text(if (more) "Hide details" else "Add details") }
-        Details(more) {
-            if (mode != ReceiveMode.ADDRESS)
-                Field("Description visible to payer", description) { description = it }
-            Field("Private note", note) { note = it }
+    Spacer(Modifier.weight(1f))
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FilledTonalButton(
+            onClick = { choosing = true },
+            enabled = !busy,
+            colors =
+                ButtonDefaults.filledTonalButtonColors(containerColor = well, contentColor = ink),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.semantics { contentDescription = "Receive with ${method.title}" },
+        ) {
+            Mark(method.icon, 18.dp, MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Text(method.title, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(6.dp))
+            Mark(Glyph.Down, 18.dp, muted)
+        }
+        if (personal || amount.isEmpty())
+            Text(
+                "Any amount",
+                fontSize = 36.sp,
+                lineHeight = 42.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-1).sp,
+                textAlign = TextAlign.Center,
+            )
+        else Figure("₿$amount")
+        if (personal) {
+            Hint("Share this reusable BOLT12 offer to receive any amount.")
+        } else {
+            TextButton({ more = !more }, enabled = !busy) {
+                Mark(Glyph.Edit, 17.dp)
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    if (more) "Hide details"
+                    else if (
+                        note.isNotEmpty() ||
+                            (mode != ReceiveMode.ADDRESS && description.isNotEmpty())
+                    )
+                        "Edit details"
+                    else "Add details"
+                )
+            }
+            Details(more) {
+                if (mode != ReceiveMode.ADDRESS)
+                    Field("Description visible to payer", description) { description = it }
+                Field("Private note", note) { note = it }
+            }
         }
     }
+    Spacer(Modifier.weight(1f))
+    if (!personal) Keypad(amount, plain = true, enabled = !busy) { amount = it }
     if (settings.backend.isBlank() && mode == ReceiveMode.ADDRESS)
         Hint("Connect a chain server in Settings to track on-chain receipts.")
-    Primary(if (mode == ReceiveMode.PERSONAL) "Show personal offer" else "Create request", !busy) {
+    Primary(if (personal) "Show personal offer" else "Create request", !busy) {
         create(mode, amount, if (mode == ReceiveMode.ADDRESS) "" else description, note)
     }
-    TextButton(last, Modifier.fillMaxWidth(), enabled = !busy) { Text("View last request") }
+    if (choosing)
+        ReceiveMethodSheet(method, { choosing = false }) {
+            method = it
+            choosing = false
+        }
 }
 
 internal fun qrBitmap(text: String): Bitmap? =
