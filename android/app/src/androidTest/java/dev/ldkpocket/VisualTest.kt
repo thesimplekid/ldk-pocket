@@ -1,7 +1,9 @@
 package dev.ldkpocket
 
 import android.graphics.Bitmap
+import android.provider.Settings
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import java.io.File
@@ -21,12 +23,13 @@ class VisualTest {
         assertEquals("Expired", rejected.reason)
         assertEquals(summary.value, rejected.value)
         assertEquals(summary.method, rejected.method)
-        for (error in listOf(
-            PocketException.Uncertain("Unknown"),
-            PocketException.Duplicate("Duplicate"),
-            PocketException.Storage("Storage"),
-            IllegalStateException(),
-        )) {
+        for (error in
+            listOf(
+                PocketException.Uncertain("Unknown"),
+                PocketException.Duplicate("Duplicate"),
+                PocketException.Storage("Storage"),
+                IllegalStateException(),
+            )) {
             assertEquals(PaymentStatus.UNKNOWN, submissionIssue(summary, error).status)
         }
     }
@@ -47,6 +50,10 @@ class VisualTest {
                     )
                     .assertExists()
                 if (scene == GalleryActivity.Scene.HOME || scene == GalleryActivity.Scene.MASKED) {
+                    assertEquals(
+                        ui.onNodeWithText("Send").fetchSemanticsNode().size.height,
+                        ui.onNodeWithText("Receive").fetchSemanticsNode().size.height,
+                    )
                     ui.onNodeWithContentDescription("Scan payment QR code")
                         .assertIsEnabled()
                         .assertHasClickAction()
@@ -55,6 +62,17 @@ class VisualTest {
                     ui.onNodeWithText("₿", substring = true).assertDoesNotExist()
                 }
                 if (scene == GalleryActivity.Scene.PENDING) {
+                    val scale =
+                        Settings.Global.getFloat(
+                            ui.activity.contentResolver,
+                            Settings.Global.ANIMATOR_DURATION_SCALE,
+                            1f,
+                        )
+                    val spinner =
+                        ui.onNode(
+                            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+                        )
+                    if (scale == 0f) spinner.assertDoesNotExist() else spinner.assertExists()
                     ui.onNodeWithText("Payment pending").assertIsDisplayed()
                     ui.onNodeWithText("Back home").assertIsDisplayed()
                     ui.onNodeWithText("₿1,200").assertIsDisplayed()
@@ -73,7 +91,8 @@ class VisualTest {
                 }
                 if (scene == GalleryActivity.Scene.RECEIVE) {
                     ui.onNodeWithText("Unified").assertIsSelected()
-                    ui.onNodeWithText("Connect a chain server", substring = true).assertDoesNotExist()
+                    ui.onNodeWithText("Connect a chain server", substring = true)
+                        .assertDoesNotExist()
                 }
                 val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
                 File(dir, "$theme-${scene.name.lowercase()}.png").outputStream().use {

@@ -55,7 +55,7 @@ The interrupted-send test reads the full protobuf request at a loopback TLS peer
 
 ## Visual review
 
-Use the emulator recipe above for changes to Compose, Rust display strings or UniFFI records. VisualTest visits 19 scenes in light and dark modes and checks that the masked home has no ₿ text in the semantics tree. It captures only the debug gallery. The test verifies the displayed scene and theme, leaving layout review to a person. Compare each capture with the [reviewed examples](product/gallery.md) at the same resolution. Inspect visual changes before replacing examples. Never use a live wallet as a source of screenshots.
+Use the emulator recipe above for changes to Compose, Rust display strings or UniFFI records. MotionTest covers cancellation and completion of Back, copy feedback, retaining notes through expansion and one-time payment feedback. VisualTest visits 19 scenes in light and dark modes and checks that the masked home has no ₿ text in the semantics tree. It captures only the debug gallery. The test verifies the displayed scene and theme, leaving layout review to a person. Compare each capture with the [reviewed examples](product/gallery.md) at the same resolution. Inspect visual changes before replacing examples. Never use a live wallet as a source of screenshots.
 
 To explore the fixtures manually on a disposable emulator with the debug APK installed, substitute its serial below.
 

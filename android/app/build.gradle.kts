@@ -8,7 +8,7 @@ if (emulatorBuild) layout.buildDirectory.set(file("build/emulator"))
 
 android {
     namespace = "dev.ldkpocket"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "dev.ldkpocket"
         minSdk = 30
@@ -32,7 +32,7 @@ android {
     packaging { jniLibs.keepDebugSymbols += "**/*.so" }
 }
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.05.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("net.java.dev.jna:jna:5.17.0@aar")
@@ -46,7 +46,7 @@ dependencyLocking { lockAllConfigurations() }
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2026.05.00"))
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

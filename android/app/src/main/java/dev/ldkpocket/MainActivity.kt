@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -63,26 +64,38 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             PocketTheme {
-                val screen = if (model.page == Page.SEND) Page.HOME else model.page
-                Layout(
-                    screen,
-                    model.showProgress,
-                    if (model.page == Page.SEND) "" else model.message,
-                    { model.message = "" },
+                val screen =
+                    when (model.page) {
+                        Page.SEND -> Page.HOME
+                        Page.SUCCESS -> Page.TRACK
+                        else -> model.page
+                    }
+                WalletNavigation(
+                    page = model.page,
+                    busy = model.busy,
+                    home = { model.navigate(Page.HOME) },
+                    preview = { HomePreview() },
                 ) {
-                    when {
-                        !model.ready -> if (!model.busy) Primary("Load wallet", click = ::load)
-                        model.wallet != null ->
-                            key(model.session) { Dashboard(requireNotNull(model.wallet)) }
-                        model.envelope != null -> {
-                            Top(null, null)
-                            Locked(model.busy, ::unlock)
-                            if (model.message.isNotBlank())
-                                Hint(
-                                    "If the device key was lost, clear Pocket’s storage in Android settings and pair again. This erases local activity."
-                                )
+                    Layout(
+                        screen,
+                        model.showProgress,
+                        if (model.page == Page.SEND) "" else model.message,
+                        { model.message = "" },
+                    ) {
+                        when {
+                            !model.ready -> if (!model.busy) Primary("Load wallet", click = ::load)
+                            model.wallet != null ->
+                                key(model.session) { Dashboard(requireNotNull(model.wallet)) }
+                            model.envelope != null -> {
+                                Top(null, null)
+                                Locked(model.busy, ::unlock)
+                                if (model.message.isNotBlank())
+                                    Hint(
+                                        "If the device key was lost, clear Pocket’s storage in Android settings and pair again. This erases local activity."
+                                    )
+                            }
+                            else -> key(model.session) { PairForm() }
                         }
-                        else -> key(model.session) { PairForm() }
                     }
                 }
             }
@@ -209,6 +222,27 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun HomePreview() {
+        val active = model.wallet ?: return
+        Layout(Page.HOME) {
+            Top(null, {}, {})
+            Home(
+                model.balances,
+                active.usesTor(),
+                model.settings != null,
+                model.items,
+                model.masked ?: model.settings?.hideAmounts ?: false,
+                false,
+                System.currentTimeMillis() / 1000,
+                {},
+                {},
+                {},
+                { _, _ -> },
+            )
+        }
+    }
+
+    @Composable
     private fun ColumnScope.Dashboard(active: Wallet) {
         val hidden = model.masked ?: model.settings?.hideAmounts ?: false
         val home = { model.navigate(Page.HOME) }
@@ -275,7 +309,6 @@ class MainActivity : ComponentActivity() {
                 dismissButton = { TextButton({ rotate = false }) { Text("Cancel") } },
             )
         var disconnect by remember { mutableStateOf(false) }
-        BackHandler(!main) { if (!model.busy) home() }
         if (disconnect)
             AlertDialog(
                 onDismissRequest = { disconnect = false },
@@ -425,7 +458,9 @@ class MainActivity : ComponentActivity() {
                             val id = payment.attemptId()
                             val issue =
                                 try {
-                                    withContext(Dispatchers.IO) { authorized.confirm(path, payment) }
+                                    withContext(Dispatchers.IO) {
+                                        authorized.confirm(path, payment)
+                                    }
                                     null
                                 } catch (e: CancellationException) {
                                     throw e
@@ -444,15 +479,24 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-            Page.TRACK ->
+            Page.TRACK,
+            Page.SUCCESS -> {
+                val receipt = model.result
+                val row = receipt ?: model.items.firstOrNull { it.id == model.attempt }
+                val status = outcomeStatus(row, model.sendIssue, receipt != null)
+                val view = LocalView.current
+                LaunchedEffect(status) {
+                    model.takePaymentFeedback(status)?.let { view.performHapticFeedback(it) }
+                }
                 TrackScreen(
-                    model.items.firstOrNull { it.id == model.attempt },
+                    row,
                     model.sendIssue,
                     hidden,
                     model.busy,
                     home,
+                    confirmed = receipt != null,
                 )
-            Page.SUCCESS -> model.result?.let { ResultScreen(it, hidden, home) }
+            }
             Page.RECEIVE ->
                 ReceiveForm(
                     prefs,
@@ -460,7 +504,8 @@ class MainActivity : ComponentActivity() {
                     {
                         model.runOperation {
                             val last = withContext(Dispatchers.IO) { active.lastRequest(path) }
-                            if (last.isEmpty()) model.message = "No previous request on this device."
+                            if (last.isEmpty())
+                                model.message = "No previous request on this device."
                             else displayCodes(last)
                         }
                     },

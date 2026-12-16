@@ -194,10 +194,13 @@ class GalleryActivity : ComponentActivity() {
                                     )
                                 Scene.SENT,
                                 Scene.RECEIVED ->
-                                    ResultScreen(
+                                    TrackScreen(
                                         rows[if (scene == Scene.SENT) 1 else 0],
+                                        null,
+                                        false,
                                         false,
                                         ::home,
+                                        confirmed = true,
                                     )
                                 Scene.RECEIVE ->
                                     ReceiveForm(prefs, false, { scene = Scene.CODE }) { _, _, _, _

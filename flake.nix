@@ -19,7 +19,7 @@
       rustc = rust;
     };
     sdk = (pkgs.androidenv.composeAndroidPackages {
-      platformVersions = [ "36" ];
+      platformVersions = [ "37" ];
       buildToolsVersions = [ "36.0.0" ];
       includeNDK = true;
       ndkVersions = [ "28.2.13676358" ];

@@ -8,7 +8,7 @@ This is an experimental ARM64 Android 11+ build. Use disposable regtest funds wh
 
 ## Build on x86-64 Linux
 
-The Nix flake pins the Rust environments, Android SDK 36, NDK r28c, JDK 21 and Gradle 9.3.1. The Android shell enables the Android SDK license and unfree SDK packages. Cargo and Gradle need network access on first use. Run from the repository root in Fish.
+The Nix flake pins the Rust environments, Android compile SDK 37, NDK r28c, JDK 21 and Gradle 9.3.1. The Android shell enables the Android SDK license and unfree SDK packages. Cargo and Gradle need network access on first use. Run from the repository root in Fish.
 
 ```fish
 nix develop path:. -c just check

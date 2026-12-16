@@ -1,6 +1,7 @@
 package dev.ldkpocket
 
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -55,6 +56,7 @@ internal class WalletModel : ViewModel() {
     var result by mutableStateOf<ActivityItem?>(null)
     var scanned by mutableStateOf<Wallet?>(null)
         private set
+
     var message by mutableStateOf("")
     var busy by mutableStateOf(false)
     private var backgroundRefresh by mutableStateOf(false)
@@ -79,6 +81,21 @@ internal class WalletModel : ViewModel() {
         return current
     }
 
+    private var lastFeedback: PaymentStatus? = null
+
+    // Keep this in the session so that rotation and polling cannot replay a cue.
+    fun takePaymentFeedback(status: PaymentStatus): Int? {
+        if (status == lastFeedback) return null
+        val cue =
+            when (status) {
+                PaymentStatus.SUCCEEDED -> HapticFeedbackConstants.CONFIRM
+                PaymentStatus.FAILED -> HapticFeedbackConstants.REJECT
+                else -> return null
+            }
+        lastFeedback = status
+        return cue
+    }
+
     fun navigate(to: Page, clearMessage: Boolean = true) {
         page = to
         if (clearMessage) message = ""
@@ -91,6 +108,7 @@ internal class WalletModel : ViewModel() {
         if (to == Page.HOME) {
             pending = ""
             hint = null
+            lastFeedback = null
             attempt = null
             result = null
             previous = emptyList()
@@ -113,7 +131,8 @@ internal class WalletModel : ViewModel() {
                         when (e) {
                             is PocketException,
                             is UnlockFailure -> e.message.orEmpty()
-                            else -> "Operation failed. Check system authentication and device storage."
+                            else ->
+                                "Operation failed. Check system authentication and device storage."
                         }
                 }
             } finally {

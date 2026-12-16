@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -160,7 +159,11 @@ internal fun SendSheet(
     }
     ModalBottomSheet(
         onDismissRequest = { if (!busy) close() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.widthIn(max = 520.dp).imePadding().verticalScroll(rememberScrollState())) {
@@ -224,13 +227,16 @@ private fun Keypad(value: String, update: (String) -> Unit) {
                                 }
                             )
                         },
-                        Modifier.weight(1f)
-                            .heightIn(min = 56.dp)
-                            .background(well, RoundedCornerShape(18.dp))
-                            .semantics {
-                                if (key == '<') contentDescription = "Delete digit"
-                                if (key == 'C') contentDescription = "Clear amount"
-                            },
+                        Modifier.weight(1f).heightIn(min = 56.dp).semantics {
+                            if (key == '<') contentDescription = "Delete digit"
+                            if (key == 'C') contentDescription = "Clear amount"
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                containerColor = well,
+                                disabledContainerColor = well,
+                            ),
                         enabled = !key.isDigit() || value.length < 16,
                     ) {
                         if (key == '<') Mark(Glyph.Delete, color = ink)
@@ -275,11 +281,9 @@ internal fun AmountForm(
             else if (onchain) "Add private note" else "Fee limit & private note"
         )
     }
-    AnimatedVisibility(extra) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!onchain) Field("Maximum Lightning fee in ₿", fee) { fee = it }
-            Field("Private note", note) { note = it }
-        }
+    Details(extra) {
+        if (!onchain) Field("Maximum Lightning fee in ₿", fee) { fee = it }
+        Field("Private note", note) { note = it }
     }
     Primary("Review payment", !busy && (hint.value != null || amount.isNotEmpty())) {
         review(amount, fee, note, priority)
@@ -334,12 +338,11 @@ internal fun ReceiveForm(
     if (mode == ReceiveMode.PERSONAL)
         Hint("Share this reusable BOLT12 offer to receive any amount.")
     else {
-        if (mode == ReceiveMode.UNIFIED)
-            Hint("One Lightning code for BOLT11 and BOLT12.")
+        if (mode == ReceiveMode.UNIFIED) Hint("One Lightning code for BOLT11 and BOLT12.")
         Figure(if (amount.isEmpty()) "Any amount" else "₿$amount", false)
         Keypad(amount) { amount = it }
         TextButton({ more = !more }) { Text(if (more) "Hide details" else "Add details") }
-        if (more) {
+        Details(more) {
             if (mode != ReceiveMode.ADDRESS)
                 Field("Description visible to payer", description) { description = it }
             Field("Private note", note) { note = it }
@@ -376,7 +379,14 @@ internal fun CodeScreen(
     var selected by remember(codes) { mutableIntStateOf(0) }
     val code = codes.getOrNull(selected) ?: return
     val text = code.text
-    var copied by remember(text) { mutableStateOf(false) }
+    var copyCount by remember(text) { mutableIntStateOf(0) }
+    val copied = copyCount > 0
+    LaunchedEffect(text, copyCount) {
+        if (copied) {
+            delay(PocketMotion.Copied)
+            copyCount = 0
+        }
+    }
     Figure(
         code.value ?: if (codes.any { it.requestId != null }) "Any amount" else "Payment request",
         false,
@@ -428,13 +438,17 @@ internal fun CodeScreen(
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) {
-            Primary(if (copied) "Copied" else "Copy", icon = Glyph.Copy, dark = true) {
+            Primary(
+                if (copied) "Copied" else "Copy",
+                icon = if (copied) Glyph.Check else Glyph.Copy,
+                dark = true,
+            ) {
                 if (shareEnabled) {
                     context
                         .getSystemService(ClipboardManager::class.java)
                         .setPrimaryClip(ClipData.newPlainText("Payment request", text))
-                    copied = true
                 }
+                copyCount++
             }
         }
         Box(Modifier.weight(1f)) {
@@ -505,7 +519,7 @@ internal fun SettingsForm(
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else form = form.copy(background = it)
     }
-    if (form.background) {
+    Details(form.background) {
         Text(
             "Use a separate payments:read macaroon. Notifications hide amounts. Leave blank to keep an existing token."
         )

@@ -16,10 +16,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import java.time.*
@@ -72,6 +73,7 @@ internal fun CheckboxRow(checked: Boolean, label: String, onToggle: (Boolean) ->
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun PocketTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val bg = if (dark) Color(0xFF101110) else Color(0xFFFCFCFA)
     val fg = if (dark) Color(0xFFF7F7F3) else Color(0xFF181918)
@@ -79,6 +81,7 @@ internal fun PocketTheme(dark: Boolean = isSystemInDarkTheme(), content: @Compos
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val fill = if (dark) Color(0xFF212320) else Color(0xFFEFEFEB)
     MaterialTheme(
+        motionScheme = MotionScheme.expressive(),
         colorScheme =
             base.copy(
                 surface = bg,
@@ -97,7 +100,7 @@ internal fun PocketTheme(dark: Boolean = isSystemInDarkTheme(), content: @Compos
                 outlineVariant = secondary.copy(alpha = .2f),
                 tertiary = if (dark) Color(0xFF63D7A9) else Color(0xFF087750),
             ),
-        content = content,
+        content = { MotionPreferences(content) },
     )
 }
 
@@ -181,7 +184,9 @@ internal fun Primary(
         contentPadding = PaddingValues(12.dp),
     ) {
         if (icon != null) {
-            Mark(icon, 20.dp)
+            Crossfade(icon, animationSpec = tween(PocketMotion.Fast), label = "Button icon") {
+                Mark(it, 20.dp)
+            }
             Spacer(Modifier.width(8.dp))
         }
         Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
@@ -267,6 +272,7 @@ internal fun Layout(
                 Column(
                     Modifier.widthIn(max = 520.dp)
                         .fillMaxWidth()
+                        .pageEntrance(screen)
                         .verticalScroll(scroll)
                         .heightIn(min = viewportHeight)
                         .padding(horizontal = 22.dp, vertical = 14.dp),
@@ -302,6 +308,19 @@ internal fun Top(back: (() -> Unit)?, lock: (() -> Unit)?, settings: (() -> Unit
         if (settings != null) Tool("Settings", Glyph.Sliders, click = settings)
         if (lock != null) Tool("Lock", Glyph.Lock, click = lock)
     }
+}
+
+@Composable
+private fun BalanceFigure(hidden: Boolean, value: String?, large: Boolean = true) {
+    val alpha by
+        animateFloatAsState(
+            if (hidden) 0f else 1f,
+            animationSpec =
+                if (hidden || LocalReducedMotion.current) snap() else tween(PocketMotion.Details),
+            label = "Reveal balance",
+        )
+    if (hidden) Figure("••••••", large)
+    else Box(Modifier.graphicsLayer { this.alpha = alpha }) { Figure(value ?: "—", large) }
 }
 
 @Composable
@@ -356,7 +375,7 @@ internal fun Home(
                 Hint("Lightning · claimable")
                 Mark(Glyph.Eye, 17.dp, muted)
             }
-            Figure(if (hidden) "••••••" else b?.lightning ?: "—")
+            BalanceFigure(hidden, b?.lightning)
             Spacer(Modifier.height(16.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -365,27 +384,49 @@ internal fun Home(
                 Mark(Glyph.Chain, 16.dp, muted)
                 Hint("On-chain · spendable")
             }
-            Figure(if (hidden) "••••••" else b?.onchain ?: "—", false)
+            BalanceFigure(hidden, b?.onchain, false)
         }
     }
     if (pay) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                Primary("Receive", !busy, Glyph.Receive, true) { open(Page.RECEIVE) }
-            }
-            FilledIconButton(
-                onClick = scan,
-                modifier = Modifier.size(56.dp).semantics { contentDescription = "Scan payment QR code" },
-                enabled = !busy,
-                shape = RoundedCornerShape(18.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = well, contentColor = ink),
+        BoxWithConstraints {
+            // Reserve the scanner and gaps, then enough room for both labels before adding arrows.
+            val buttonWidth = (maxWidth - 72.dp) / 2
+            val label =
+                MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            val labelWidth = rememberTextMeasurer().measure("Receive", label).size.width
+            val showArrows = buttonWidth >= 56.dp + with(LocalDensity.current) { labelWidth.toDp() }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Mark(Glyph.Scan, 26.dp)
+                Box(Modifier.weight(1f)) {
+                    Primary("Receive", !busy, if (showArrows) Glyph.Receive else null, true) {
+                        open(Page.RECEIVE)
+                    }
+                }
+                FilledIconButton(
+                    onClick = scan,
+                    modifier =
+                        Modifier.size(56.dp).semantics {
+                            contentDescription = "Scan payment QR code"
+                        },
+                    enabled = !busy,
+                    shape = RoundedCornerShape(18.dp),
+                    colors =
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = well,
+                            contentColor = ink,
+                        ),
+                ) {
+                    Mark(Glyph.Scan, 26.dp)
+                }
+                Box(Modifier.weight(1f)) {
+                    Primary("Send", !busy, if (showArrows) Glyph.Send else null) { open(Page.SEND) }
+                }
             }
-            Box(Modifier.weight(1f)) { Primary("Send", !busy, Glyph.Send) { open(Page.SEND) } }
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -438,15 +479,82 @@ internal fun ColumnScope.PaymentProgress(
     method: PaymentMethod?,
     hint: String? = null,
 ) {
-    PaymentStatusContent(title, value, method, hint) {
-        Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                modifier = Modifier.fillMaxSize(),
-                color = Orange,
-                strokeWidth = 5.dp,
-                trackColor = well,
-            )
-            Mark(Glyph.Send, 36.dp)
+    PaymentStatusContent(title, value, method, hint) { StatusIcon(PaymentStatus.PENDING) }
+}
+
+// A history update may arrive before the wallet has matched the receipt.
+internal fun outcomeStatus(
+    row: ActivityItem?,
+    issue: SendIssue?,
+    confirmed: Boolean,
+): PaymentStatus {
+    if (confirmed) return PaymentStatus.SUCCEEDED
+    return when (val status = row?.status ?: issue?.status) {
+        PaymentStatus.FAILED,
+        PaymentStatus.UNKNOWN -> status
+        else -> PaymentStatus.PENDING
+    }
+}
+
+@Composable
+private fun StatusIcon(status: PaymentStatus) {
+    val reduced = LocalReducedMotion.current
+    val colors = MaterialTheme.colorScheme
+    AnimatedContent(
+        targetState = status,
+        modifier = Modifier.size(88.dp),
+        transitionSpec = {
+            val enter =
+                when {
+                    reduced || targetState == PaymentStatus.UNKNOWN -> EnterTransition.None
+                    targetState == PaymentStatus.SUCCEEDED -> fadeIn(tween(PocketMotion.Fast))
+                    else -> fadeIn(tween(PocketMotion.Details))
+                }
+            val exit =
+                if (reduced || targetState == PaymentStatus.UNKNOWN) ExitTransition.None
+                else fadeOut(tween(PocketMotion.Fast))
+            enter togetherWith exit
+        },
+        label = "Payment status",
+    ) { state ->
+        val background =
+            when (state) {
+                PaymentStatus.SUCCEEDED -> good
+                PaymentStatus.FAILED -> colors.error
+                PaymentStatus.UNKNOWN -> Color(0xFFFFC14D)
+                PaymentStatus.PENDING -> if (reduced) well else Color.Transparent
+            }
+        val scale =
+            remember(state, reduced) {
+                Animatable(if (!reduced && state == PaymentStatus.SUCCEEDED) .7f else 1f)
+            }
+        LaunchedEffect(scale) {
+            if (scale.value != 1f) scale.animateTo(1f, tween(PocketMotion.Confirm))
+        }
+        Box(
+            Modifier.size(88.dp)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                }
+                .background(background, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (state) {
+                PaymentStatus.SUCCEEDED -> Mark(Glyph.Check, 48.dp, colors.surface)
+                PaymentStatus.FAILED -> Mark(Glyph.Close, 52.dp, colors.onError)
+                PaymentStatus.UNKNOWN -> Mark(Glyph.Warning, 46.dp, Coal)
+                PaymentStatus.PENDING -> {
+                    if (!reduced)
+                        CircularProgressIndicator(
+                            modifier = Modifier.fillMaxSize(),
+                            color = Orange,
+                            strokeWidth = 5.dp,
+                            trackColor = well,
+                        )
+                    Mark(Glyph.Send, 36.dp)
+                }
+            }
         }
     }
 }
@@ -458,44 +566,37 @@ internal fun ColumnScope.TrackScreen(
     hidden: Boolean,
     busy: Boolean,
     home: () -> Unit,
+    confirmed: Boolean = false,
 ) {
-    val status = row?.status ?: issue?.status
-    val value = if (hidden) "••••••" else row?.value ?: issue?.value
-    val method = row?.method ?: issue?.method
-    when (status) {
-        PaymentStatus.FAILED, PaymentStatus.UNKNOWN -> {
-            val failed = status == PaymentStatus.FAILED
-            val reason = issue?.takeIf { it.status == status }?.reason
-            val message =
-                if (failed) reason ?: "The node reported that this payment failed."
-                else {
-                    val detail = reason ?: "This payment may have gone through."
-                    "$detail Check your node before sending again."
-                }
-            PaymentStatusContent(
-                if (failed) "Payment failed" else "Payment status unknown",
-                value,
-                method,
-                message,
-            ) {
-                val colors = MaterialTheme.colorScheme
-                Box(
-                    Modifier.size(88.dp)
-                        .background(if (failed) colors.error else Color(0xFFFFC14D), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (failed) Mark(Glyph.Close, 52.dp, colors.onError)
-                    else Mark(Glyph.Warning, 46.dp, Coal)
-                }
-            }
+    val status = outcomeStatus(row, issue, confirmed)
+    val reason = issue?.takeIf { it.status == status }?.reason
+    val title =
+        when (status) {
+            PaymentStatus.SUCCEEDED ->
+                if (row?.outgoing == true) "Payment sent" else "Payment received"
+            PaymentStatus.FAILED -> "Payment failed"
+            PaymentStatus.UNKNOWN -> "Payment status unknown"
+            PaymentStatus.PENDING ->
+                if (row?.status == status) "Payment pending" else "Checking payment"
         }
-        else ->
-            PaymentProgress(
-                if (status == PaymentStatus.PENDING) "Payment pending" else "Checking payment",
-                value,
-                method,
-                "You can follow this payment in Activity. Pocket won’t send it again.",
-            )
+    val message =
+        when (status) {
+            PaymentStatus.SUCCEEDED -> "Confirmed"
+            PaymentStatus.FAILED -> reason ?: "The node reported that this payment failed."
+            PaymentStatus.UNKNOWN -> {
+                val detail = reason ?: "This payment may have gone through."
+                "$detail Check your node before sending again."
+            }
+            PaymentStatus.PENDING ->
+                "You can follow this payment in Activity. Pocket won’t send it again."
+        }
+    PaymentStatusContent(
+        title,
+        if (hidden) "••••••" else row?.value ?: issue?.value,
+        row?.method ?: issue?.method,
+        message,
+    ) {
+        StatusIcon(status)
     }
     Primary("Back home", !busy, click = home)
 }
@@ -592,7 +693,7 @@ internal fun ActivityList(
                             modifier = Modifier.widthIn(max = 155.dp),
                         )
                     }
-                    AnimatedVisibility(expanded) {
+                    Details(expanded) {
                         Column(
                             Modifier.fillMaxWidth()
                                 .background(well, RoundedCornerShape(16.dp))
@@ -628,35 +729,6 @@ internal fun ActivityList(
                 }
             }
         }
-}
-
-@Composable
-internal fun ColumnScope.ResultScreen(row: ActivityItem, hidden: Boolean, done: () -> Unit) {
-    val view = LocalView.current
-    val scale = remember { Animatable(.7f) }
-    LaunchedEffect(row.id) {
-        view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-        scale.animateTo(1f, tween(220))
-    }
-    PaymentStatusContent(
-        if (row.outgoing) "Payment sent" else "Payment received",
-        if (hidden) "••••••" else row.value,
-        row.method,
-        "Confirmed",
-    ) {
-        Box(
-            Modifier.size(90.dp)
-                .graphicsLayer {
-                    scaleX = scale.value
-                    scaleY = scale.value
-                }
-                .background(good, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Mark(Glyph.Check, 48.dp, MaterialTheme.colorScheme.surface)
-        }
-    }
-    Primary("Back home", click = done)
 }
 
 @Composable

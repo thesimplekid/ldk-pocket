@@ -16,6 +16,11 @@ Use 48 dp targets and flexible wrapping. Place failures next to the current task
 
 Review both themes with fictional data only. Keep normal screenshot blocking intact. Inspired by [Cashu Wallet’s design guidance](https://github.com/cashubtc/wallet/tree/5aff2c0a0793328b1b5a9f83487a022c4cd2c994/docs/product).
 
-## Feedback
+## Motion and feedback
 
-A keypad press uses Android's keyboard tap feedback. Expanding an activity row or fee controls reveals more information in place. A matched success scales the check from 70% to full size over 220 ms and requests Android's confirmation feedback once on entry. Compose follows the system duration scale. With animations disabled, the final state still includes a check and a text label. Pending, unknown and failed payments do not trigger the confirmation cue. Show a red cross with a reason for confirmed failures and an amber warning for uncertain outcomes. Keep the amount masked when privacy mode is active.
+Pocket uses the Material 3 Expressive motion scheme with Android ripples, system haptics and the existing Pocket palette. Compose follows the system animator duration scale. At zero, keep the status icon and text visible and skip the spinning ring and gesture transforms.
+
+- Opening Receive, Activity, Settings or amount entry brings in the new page over 180 ms. A predictive Back gesture previews Home and cancellation restores the active page. Keep payment review and QR codes still. The Send sheet handles its own gestures.
+- Tapping a keypad key immediately updates the amount and requests a keyboard tap. Mask balances instantly. Reveal them over 180 ms only when the user unmasks them.
+- Activity details, fees, notes and notification settings expand and collapse over 180 ms. Copy briefly shows a check and “Copied” for 1.5 seconds. Changing format clears that feedback immediately.
+- A matched payment shows a green check that grows from 70% to full size over 220 ms and requests one confirmation haptic. A confirmed failure shows a red cross and requests one rejection haptic. An uncertain result shows a static amber warning. Polling never repeats a cue. Keep the amount masked when privacy mode is active.
