@@ -34,6 +34,11 @@ class VisualTest {
                 if (scene == GalleryActivity.Scene.MASKED) {
                     ui.onNodeWithText("₿", substring = true).assertDoesNotExist()
                 }
+                if (scene == GalleryActivity.Scene.PENDING) {
+                    ui.onNodeWithText("Payment pending").assertIsDisplayed()
+                    ui.onNodeWithText("Back home").assertIsDisplayed()
+                    ui.onNodeWithText("₿1,200").assertIsDisplayed()
+                }
                 if (scene == GalleryActivity.Scene.RECEIVE) {
                     ui.onNodeWithText("Unified").assertIsSelected()
                     ui.onNodeWithText("Connect a chain server", substring = true).assertDoesNotExist()

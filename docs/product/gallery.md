@@ -33,7 +33,7 @@ Unified combines BOLT11 and BOLT12 by default. Select On-chain to generate an ad
 
 ## Payment outcomes
 
-Pending and unknown attempts have no credit or debit sign. A confirmed payment shows a check mark. The examples are separate transactions.
+A centered spinner shows that a payment is pending. You can return home and track it in Activity. A confirmed payment shows a check mark. The examples are separate transactions.
 
 | Awaiting settlement | Unknown outcome | Payment sent |
 |:--|:--|:--|

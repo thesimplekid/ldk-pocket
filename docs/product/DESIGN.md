@@ -12,7 +12,7 @@ Keep one purpose per surface. Use the [palette and sizing](DESIGN.json) with Mat
 
 ## Interaction
 
-Use 48 dp targets and flexible wrapping. Place failures next to the current task. Keep typed input after a failed review. Mark unknown results explicitly and direct the operator to check the node. Animate only the confirmed check and secondary controls. Respect system animation and haptic settings. Never infer success from a submission response or a balance change.
+Use 48 dp targets and flexible wrapping. Place failures next to the current task. Keep typed input after a failed review. Mark unknown results explicitly and direct the operator to check the node. Center the payment spinner, status and amount while sending and waiting for settlement. Keep automatic refreshes free of top loading bars. Respect system animation and haptic settings. Never infer success from a submission response or a balance change.
 
 Review both themes with fictional data only. Keep normal screenshot blocking intact. Inspired by [Cashu Wallet’s design guidance](https://github.com/cashubtc/wallet/tree/5aff2c0a0793328b1b5a9f83487a022c4cd2c994/docs/product).
 

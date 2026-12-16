@@ -28,6 +28,10 @@ internal class WalletModel : ViewModel() {
         private set
     var message by mutableStateOf("")
     var busy by mutableStateOf(false)
+    private var backgroundRefresh by mutableStateOf(false)
+    val showProgress: Boolean
+        get() = busy && !backgroundRefresh && page != Page.TRACK && page != Page.REVIEW
+
     var session by mutableIntStateOf(0)
 
     val lockPolicy = LockPolicy(SystemClock::elapsedRealtime)
@@ -63,17 +67,18 @@ internal class WalletModel : ViewModel() {
         }
     }
 
-    fun runOperation(clearMessage: Boolean = true, block: suspend () -> Unit) {
+    fun runOperation(background: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
+        backgroundRefresh = background
         busy = true
-        if (clearMessage) message = ""
+        if (!background) message = ""
         operation = viewModelScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (clearMessage || message.isEmpty()) {
+                if (!background || message.isEmpty()) {
                     message =
                         when (e) {
                             is PocketException,

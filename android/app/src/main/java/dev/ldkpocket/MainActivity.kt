@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
                             delay(interval)
                             val active = model.wallet ?: continue
                             if (!model.busy && active.canPay() && model.page == screen)
-                                model.runOperation(clearMessage = false) {
+                                model.runOperation(background = true) {
                                     refresh(active, clearMessage = false)
                                 }
                         }
@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                 val screen = if (model.page == Page.SEND) Page.HOME else model.page
                 Layout(
                     screen,
-                    model.busy,
+                    model.showProgress,
                     if (model.page == Page.SEND) "" else model.message,
                     { model.message = "" },
                 ) {
@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Dashboard(active: Wallet) {
+    private fun ColumnScope.Dashboard(active: Wallet) {
         val hidden = model.masked ?: model.settings?.hideAmounts ?: false
         val home = { model.navigate(Page.HOME) }
         val main = model.page == Page.HOME || model.page == Page.SEND
@@ -336,7 +336,7 @@ class MainActivity : ComponentActivity() {
             )
             if (model.page == Page.SEND)
                 SendSheet(
-                    this,
+                    this@MainActivity,
                     model.pending,
                     model.busy,
                     model.message,
@@ -412,6 +412,10 @@ class MainActivity : ComponentActivity() {
             Page.REVIEW ->
                 model.review?.let { payment ->
                     val summary = remember(payment) { payment.summary() }
+                    if (model.busy) {
+                        PaymentProgress("Sending payment", summary.value, summary.method)
+                        return
+                    }
                     ReviewScreen(summary, model.busy) {
                         model.runOperation {
                             val authorized =

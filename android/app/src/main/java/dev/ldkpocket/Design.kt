@@ -255,13 +255,18 @@ internal fun Layout(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(
+            Modifier.safeDrawingPadding().imePadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val viewportHeight = maxHeight
             key(screen) {
                 val scroll = rememberScrollState()
                 Column(
                     Modifier.widthIn(max = 520.dp)
                         .fillMaxWidth()
                         .verticalScroll(scroll)
+                        .heightIn(min = viewportHeight)
                         .padding(horizontal = 22.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -396,7 +401,43 @@ internal fun Home(
 }
 
 @Composable
-internal fun TrackScreen(
+internal fun ColumnScope.PaymentProgress(
+    title: String,
+    value: String?,
+    method: PaymentMethod?,
+    hint: String? = null,
+) {
+    Spacer(Modifier.weight(1f))
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                modifier = Modifier.fillMaxSize(),
+                color = Orange,
+                strokeWidth = 5.dp,
+                trackColor = well,
+            )
+            Mark(Glyph.Send, 36.dp)
+        }
+        Title(title)
+        if (value != null) Figure(value)
+        if (method != null) Hint(method.label())
+        if (hint != null)
+            Text(
+                hint,
+                color = muted,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+    }
+    Spacer(Modifier.weight(1f))
+}
+
+@Composable
+internal fun ColumnScope.TrackScreen(
     row: ActivityItem?,
     hidden: Boolean,
     now: Long,
@@ -404,9 +445,21 @@ internal fun TrackScreen(
     edit: (String, String) -> Unit,
     home: () -> Unit,
 ) {
-    Title(if (row?.status == PaymentStatus.FAILED) "Payment failed" else "Payment pending")
-    if (row != null) ActivityList(listOf(row), hidden, now, false, edit)
-    Hint("Follow the status in Activity. Pocket will not send this payment again.")
+    when (row?.status) {
+        PaymentStatus.FAILED, PaymentStatus.UNKNOWN -> {
+            val failed = row.status == PaymentStatus.FAILED
+            Title(if (failed) "Payment failed" else "Payment status unknown")
+            ActivityList(listOf(row), hidden, now, false, edit)
+            if (!failed) Problem("Check the payment on your node before sending again.")
+        }
+        else ->
+            PaymentProgress(
+                if (row?.status == PaymentStatus.PENDING) "Payment pending" else "Checking payment",
+                if (hidden) "••••••" else row?.value,
+                row?.method,
+                "You can follow this payment in Activity. Pocket won’t send it again.",
+            )
+    }
     Primary("Back home", !busy, click = home)
 }
 
