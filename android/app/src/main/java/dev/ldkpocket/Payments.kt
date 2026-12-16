@@ -126,7 +126,9 @@ internal fun SendBody(
             }
         }
         Problem(problem)
-        Primary("Continue", !busy && input.isNotBlank()) { inspect(input) }
+        Primary(if (busy) "Checking request…" else "Continue", !busy && input.isNotBlank()) {
+            inspect(input)
+        }
     }
 }
 
@@ -202,7 +204,6 @@ internal fun SendSheet(
                     warning = ""
                     inspect(it)
                 }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 }

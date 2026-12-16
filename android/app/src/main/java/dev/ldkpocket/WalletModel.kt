@@ -59,10 +59,6 @@ internal class WalletModel : ViewModel() {
 
     var message by mutableStateOf("")
     var busy by mutableStateOf(false)
-    private var backgroundRefresh by mutableStateOf(false)
-    val showProgress: Boolean
-        get() = busy && !backgroundRefresh && page != Page.TRACK && page != Page.REVIEW
-
     var session by mutableIntStateOf(0)
 
     val lockPolicy = LockPolicy(SystemClock::elapsedRealtime)
@@ -117,7 +113,6 @@ internal class WalletModel : ViewModel() {
 
     fun runOperation(background: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
-        backgroundRefresh = background
         busy = true
         if (!background) message = ""
         operation = viewModelScope.launch {

@@ -5,6 +5,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import org.junit.Assert.assertEquals
@@ -41,6 +42,22 @@ class MotionTest {
             model.takePaymentFeedback(PaymentStatus.FAILED),
         )
         assertNull(model.takePaymentFeedback(PaymentStatus.FAILED))
+    }
+
+    @Test
+    fun checkingRequestUsesButtonInsteadOfLoadingBar() {
+        ui.runOnUiThread {
+            ui.activity.setContent {
+                PocketTheme {
+                    Layout(Page.SEND) {
+                        SendBody("demo", true, "", {}, {}, { "" }, {}) {}
+                    }
+                }
+            }
+        }
+        ui.onNodeWithText("Checking request…").assertIsNotEnabled()
+        ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .assertDoesNotExist()
     }
 
     @Test

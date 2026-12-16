@@ -256,7 +256,6 @@ internal fun Figure(value: String, large: Boolean = true) {
 @Composable
 internal fun Layout(
     screen: Any,
-    busy: Boolean = false,
     error: String = "",
     dismiss: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
@@ -282,11 +281,6 @@ internal fun Layout(
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            if (busy)
-                LinearProgressIndicator(
-                    Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                    color = Orange,
-                )
             if (error.isNotEmpty())
                 Snackbar(
                     Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).padding(12.dp),

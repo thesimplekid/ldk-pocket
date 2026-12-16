@@ -78,12 +78,13 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Layout(
                         screen,
-                        model.showProgress,
                         if (model.page == Page.SEND) "" else model.message,
                         { model.message = "" },
                     ) {
                         when {
-                            !model.ready -> if (!model.busy) Primary("Load wallet", click = ::load)
+                            !model.ready ->
+                                if (model.busy) Hint("Loading wallet…")
+                                else Primary("Load wallet", click = ::load)
                             model.wallet != null ->
                                 key(model.session) { Dashboard(requireNotNull(model.wallet)) }
                             model.envelope != null -> {
