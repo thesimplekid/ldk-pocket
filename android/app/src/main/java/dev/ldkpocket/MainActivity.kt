@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
                     }
                 WalletNavigation(
                     page = model.page,
-                    busy = model.busy,
+                    backBlocked = model.backBlocked,
                     home = { model.navigate(Page.HOME) },
                     preview = { HomePreview() },
                 ) {
@@ -204,16 +204,8 @@ class MainActivity : ComponentActivity() {
         model.settings = snapshot.settings
         model.items = snapshot.items
         if (model.pending.isNotEmpty() && model.page == Page.HOME) model.navigate(Page.SEND)
-        if (model.page == Page.CODE || model.page == Page.TRACK) {
-            val id =
-                withContext(Dispatchers.IO) {
-                    active.settlement(path, model.attempt, model.codes, model.previous)
-                }
-            val receipt = model.items.firstOrNull { it.id == id }
-            if (receipt != null) {
-                model.result = receipt
-                model.navigate(Page.SUCCESS)
-            }
+        model.checkSettlement { attempt, codes, previous ->
+            withContext(Dispatchers.IO) { active.settlement(path, attempt, codes, previous) }
         }
         snapshot.warning?.let { warn ->
             if (clearMessage || model.message.isEmpty()) model.message = warn
@@ -251,7 +243,7 @@ class MainActivity : ComponentActivity() {
         Top(
             if (main) null
             else {
-                { if (!model.busy) home() }
+                { if (!model.backBlocked) home() }
             },
             model::lock,
             if (main) {

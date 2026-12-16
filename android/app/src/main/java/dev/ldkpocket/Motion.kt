@@ -85,7 +85,7 @@ internal fun Modifier.pageEntrance(screen: Any): Modifier {
 @Composable
 internal fun WalletNavigation(
     page: Page,
-    busy: Boolean,
+    backBlocked: Boolean,
     home: () -> Unit,
     preview: @Composable () -> Unit,
     content: @Composable () -> Unit,
@@ -93,7 +93,7 @@ internal fun WalletNavigation(
     val canPreview = !LocalReducedMotion.current && page != Page.CODE && page != Page.REVIEW
     val progress = remember(page) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val blocked by rememberUpdatedState(busy)
+    val blocked by rememberUpdatedState(backBlocked)
     PredictiveBackHandler(enabled = page != Page.HOME && page != Page.SEND) { events ->
         try {
             events.collect { event ->

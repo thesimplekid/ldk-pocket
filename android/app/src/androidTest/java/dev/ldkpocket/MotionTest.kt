@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -93,6 +94,46 @@ class MotionTest {
         ui.onNodeWithText("demo note").assertDoesNotExist()
         ui.onNodeWithText("Edit details").performScrollTo().performClick()
         ui.onNodeWithText("demo note").assertExists()
+    }
+
+    @Test
+    fun backDismissesReceiveCodeBeforePaymentCheckFinishes() {
+        val model = WalletModel()
+        val settlement = CompletableDeferred<String?>()
+        ui.runOnUiThread {
+            model.navigate(Page.CODE)
+            model.items =
+                listOf(
+                    ActivityItem(
+                        "id",
+                        false,
+                        PaymentMethod.BOLT11,
+                        "₿1",
+                        "",
+                        PaymentStatus.SUCCEEDED,
+                        1uL,
+                        "demo",
+                    )
+                )
+            model.runOperation(background = true) {
+                model.checkSettlement { _, _, _ -> settlement.await() }
+            }
+            ui.activity.setContent {
+                WalletNavigation(model.page, model.backBlocked, { model.navigate(Page.HOME) }, {}) {
+                    Text(model.page.name)
+                }
+            }
+        }
+        ui.waitForIdle()
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.onNodeWithText("HOME").assertExists()
+        ui.runOnIdle {
+            assertEquals(true, model.busy)
+            settlement.complete("id")
+        }
+        ui.waitUntil(5000) { !model.busy }
+        ui.onNodeWithText("HOME").assertExists()
+        assertNull(model.result)
     }
 
     @Test

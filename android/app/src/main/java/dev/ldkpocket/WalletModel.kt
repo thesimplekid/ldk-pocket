@@ -61,6 +61,9 @@ internal class WalletModel : ViewModel() {
     var busy by mutableStateOf(false)
     var session by mutableIntStateOf(0)
 
+    val backBlocked: Boolean
+        get() = busy && page != Page.CODE
+
     val lockPolicy = LockPolicy(SystemClock::elapsedRealtime)
     private var lockTimer: Job? = null
     private var operation: Job? = null
@@ -109,6 +112,18 @@ internal class WalletModel : ViewModel() {
             result = null
             previous = emptyList()
         }
+    }
+
+    suspend fun checkSettlement(
+        lookup: suspend (String?, List<PaymentCode>, List<String>) -> String?
+    ) {
+        val screen = page
+        if (screen != Page.CODE && screen != Page.TRACK) return
+        val id = lookup(attempt, codes, previous) ?: return
+        // Back can dismiss the QR while the wallet is looking up the receipt.
+        if (page != screen) return
+        result = items.firstOrNull { it.id == id } ?: return
+        navigate(Page.SUCCESS)
     }
 
     fun runOperation(background: Boolean = false, block: suspend () -> Unit) {
