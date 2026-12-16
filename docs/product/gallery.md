@@ -6,7 +6,7 @@ Captured on an Android 11 x86_64 emulator with a 480 × 900 display at 180 dpi. 
 
 ## Home and privacy
 
-Tap the balances to hide both amounts and payment values. Expand an activity row to see its reference or change a private note. The list contains only payments attributed to this installation.
+Tap the scanner between Receive and Send to scan a payment QR code. Tap the balances to hide both amounts and payment values. Expand an activity row to see its reference or change a private note. The list contains only payments attributed to this installation.
 
 | Home | Amounts hidden | Activity |
 |:--|:--|:--|

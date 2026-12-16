@@ -138,6 +138,7 @@ internal fun SendSheet(
     initial: String,
     busy: Boolean,
     error: String,
+    startWithScan: Boolean,
     close: () -> Unit,
     inspect: (String) -> Unit,
 ) {
@@ -149,6 +150,14 @@ internal fun SendSheet(
             scan = it
             if (!it) warning = "Camera access declined. Paste a request instead."
         }
+    fun requestScan() {
+        warning = ""
+        activity.beginExternalFlow()
+        camera.launch(Manifest.permission.CAMERA)
+    }
+    LaunchedEffect(Unit) {
+        if (startWithScan) requestScan()
+    }
     ModalBottomSheet(
         onDismissRequest = { if (!busy) close() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -174,11 +183,7 @@ internal fun SendSheet(
                     busy,
                     warning.ifEmpty { error },
                     close,
-                    {
-                        warning = ""
-                        activity.beginExternalFlow()
-                        camera.launch(Manifest.permission.CAMERA)
-                    },
+                    ::requestScan,
                     {
                         val clip =
                             activity.getSystemService(ClipboardManager::class.java).primaryClip

@@ -4,7 +4,7 @@ Keep one purpose per surface. Use the [palette and sizing](DESIGN.json) with Mat
 
 ## Hierarchy
 
-- Home leads with claimable Lightning and spendable on-chain funds in ₿ units. Never add them. Identify the network and route. Show four recent app payments with a route to full activity. Keep locking within reach.
+- Home leads with claimable Lightning and spendable on-chain funds in ₿ units. Never add them. Identify the network and route. Show four recent app payments with a route to full activity. Keep locking within reach. Place the payment scanner between Receive and Send.
 - Send starts with a scannable or pasted destination. Rust chooses the method. Show a numeric keypad only for variable amounts. Keep the destination, network, amount and fee clear at final review. Never hide the amount being authorized.
 - Receive starts with a unified BOLT11 and BOLT12 request. Only create an address when the user selects On-chain. Preserve access to individual formats, private notes, the reusable offer and the last code. Keep the entire QR on white with its quiet zone intact. Never animate the code.
 - Settings groups privacy and authentication, fees, tracking, notifications and connection controls. Separate disconnect visually and require explicit confirmation.

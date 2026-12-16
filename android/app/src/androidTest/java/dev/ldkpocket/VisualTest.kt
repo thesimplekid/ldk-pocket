@@ -26,6 +26,11 @@ class VisualTest {
                         "DEMO   /   " + scene.name + "   ·   " + if (dark) "Dark" else "Light"
                     )
                     .assertExists()
+                if (scene == GalleryActivity.Scene.HOME || scene == GalleryActivity.Scene.MASKED) {
+                    ui.onNodeWithContentDescription("Scan payment QR code")
+                        .assertIsEnabled()
+                        .assertHasClickAction()
+                }
                 if (scene == GalleryActivity.Scene.MASKED) {
                     ui.onNodeWithText("₿", substring = true).assertDoesNotExist()
                 }

@@ -150,6 +150,7 @@ class GalleryActivity : ComponentActivity() {
                                                 if (scene == Scene.MASKED) Scene.HOME
                                                 else Scene.MASKED
                                         },
+                                        { scene = Scene.AMOUNT },
                                         { scene = Scene.valueOf(it.name) },
                                         { _, _ -> },
                                     )

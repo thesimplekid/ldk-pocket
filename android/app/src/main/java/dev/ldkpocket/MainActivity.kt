@@ -317,6 +317,7 @@ class MainActivity : ComponentActivity() {
         }
         val now = System.currentTimeMillis() / 1000
         if (main) {
+            var startWithScan by remember { mutableStateOf(false) }
             Home(
                 model.balances,
                 active.usesTor(),
@@ -326,11 +327,25 @@ class MainActivity : ComponentActivity() {
                 model.busy,
                 now,
                 { model.masked = !hidden },
+                {
+                    startWithScan = true
+                    model.navigate(Page.SEND)
+                },
                 model::navigate,
                 edit,
             )
             if (model.page == Page.SEND)
-                SendSheet(this, model.pending, model.busy, model.message, home) { input ->
+                SendSheet(
+                    this,
+                    model.pending,
+                    model.busy,
+                    model.message,
+                    startWithScan,
+                    {
+                        startWithScan = false
+                        home()
+                    },
+                ) { input ->
                     model.runOperation {
                         model.hint = withContext(Dispatchers.IO) { active.inspectPayment(input) }
                         model.pending = input

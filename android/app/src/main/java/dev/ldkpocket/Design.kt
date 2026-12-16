@@ -307,6 +307,7 @@ internal fun Home(
     busy: Boolean,
     now: Long,
     toggle: () -> Unit,
+    scan: () -> Unit,
     open: (Page) -> Unit,
     edit: (String, String) -> Unit,
 ) {
@@ -361,9 +362,21 @@ internal fun Home(
         }
     }
     if (pay) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(Modifier.weight(1f)) {
                 Primary("Receive", !busy, Glyph.Receive, true) { open(Page.RECEIVE) }
+            }
+            FilledIconButton(
+                onClick = scan,
+                modifier = Modifier.size(56.dp).semantics { contentDescription = "Scan payment QR code" },
+                enabled = !busy,
+                shape = RoundedCornerShape(18.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = well, contentColor = ink),
+            ) {
+                Mark(Glyph.Scan, 26.dp)
             }
             Box(Modifier.weight(1f)) { Primary("Send", !busy, Glyph.Send) { open(Page.SEND) } }
         }

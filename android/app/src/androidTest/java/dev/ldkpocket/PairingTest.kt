@@ -21,5 +21,6 @@ class PairingTest {
         ui.onNodeWithText("Connect manually").performScrollTo().performClick()
         ui.onNodeWithText("Use an HTTPS server address", substring = true).assertExists()
         ui.onNodeWithText("Send").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Scan payment QR code").assertDoesNotExist()
     }
 }
