@@ -1,5 +1,8 @@
 package dev.ldkpocket
 
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 import uniffi.pocket.*
@@ -40,6 +43,34 @@ class BindingsTest {
         val token = "0202016100000620" + "00".repeat(32)
         assertThrows(PocketException.Credentials::class.java) {
             Wallet.manual("https://example.invalid:3536", "-----BEGIN CERTIFICATE-----", token)
+        }
+    }
+
+    @Test
+    fun closingSubscriptionCancelsNativeConnection() {
+        val token = "0202016100000620" + "00".repeat(32)
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { listener ->
+            listener.soTimeout = 5000
+            val endpoint = "https://127.0.0.1:${listener.localPort}"
+            Wallet.spending(endpoint, fixtureCert, token).use { wallet ->
+                val events = wallet.subscribePayments()
+                listener.accept().use { peer ->
+                    peer.soTimeout = 5000
+                    // Leave TLS negotiation pending, then cancel as on activity pause.
+                    val input = peer.getInputStream()
+                    assertTrue(input.read() >= 0)
+                    runBlocking {
+                        val monitor =
+                            launch(start = CoroutineStart.UNDISPATCHED) {
+                                events.use { it.nextUpdate() }
+                            }
+                        monitor.cancelAndJoin()
+                    }
+                    // A leaked Rust task would keep this socket open until its 30s timeout.
+                    input.readBytes()
+                    assertEquals(-1, input.read())
+                }
+            }
         }
     }
 

@@ -29,10 +29,12 @@ Use a server compatible with the [pinned authentication API](https://github.com/
 On the operator machine, use the configured CLI and a private directory outside the project. Choose a unique credential name for each phone. Protect the SVG like a password. Anyone who scans it can use the embedded credential. Remove it after pairing.
 
 ```fish
-ldk-server-cli create-macaroon pocket-phone --permissions node:read payments:read invoices:create payments:send onchain:receive onchain:send |
+ldk-server-cli create-macaroon pocket-phone --permissions node:read payments:read events:read invoices:create payments:send onchain:receive onchain:send |
     jq -er .token |
     ./result/bin/pair payments https://node.example.com:3536 ~/private/tls.crt ~/private/pocket.svg
 ```
+
+`events:read` is optional. It lets an unlocked Pocket receive live payment updates while the app is open. Use the updated pairing tool to include this permission. Existing profiles and credentials without event access continue to poll automatically.
 
 For balance-only pairing, use only `node:read` and replace `payments` after `pair` with `balances`. Existing read-only codes still work. To change profiles, disconnect and pair again. Disconnect erases local activity and notes.
 

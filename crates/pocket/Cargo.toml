@@ -38,7 +38,7 @@ lightning = { version = "0.2.9", default-features = false, features = ["std"] }
 ring = "0.17"
 ldk-server-client = { git = "https://github.com/lightningdevkit/ldk-server", rev = "350a597a68c959fe890ea52191d412198ce538ae" }
 uniffi = "=0.31.2"
-tokio = { version = "1", features = ["rt-multi-thread", "time", "net", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "net", "io-util"] }
 redb = "3"
 url = "2"
 serde = { version = "1", features = ["derive"] }

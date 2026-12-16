@@ -92,25 +92,28 @@ pub(crate) struct Session<'a> {
 }
 
 impl Session<'_> {
-    pub(crate) async fn call<T: Call>(&mut self, request: T) -> Result<T::Reply, Error> {
-        let token = if T::METHOD == "GetBalances" {
+    pub(crate) async fn request(
+        &mut self,
+        method: &str,
+        request: impl Message,
+    ) -> Result<hyper::Response<hyper::body::Incoming>, Error> {
+        let token = if method == "GetBalances" {
             &self.wallet.0.macaroon
         } else {
             self.wallet
                 .access()?
                 .tokens
-                .get(T::METHOD)
+                .get(method)
                 .ok_or(Error::Denied)?
         };
         let url = Url::parse(&format!(
             "https://{}{GRPC_SERVICE_PREFIX}{}",
-            self.authority,
-            T::METHOD
+            self.authority, method
         ))
         .map_err(connection)?;
         let bytes = grpc::encode_grpc_frame(&request.encode_to_vec());
         let proof = Zeroizing::new(
-            bind_macaroon_to_request(token, T::METHOD, &bytes).map_err(|_| Error::Credentials)?,
+            bind_macaroon_to_request(token, method, &bytes).map_err(|_| Error::Credentials)?,
         );
         let request = Request::post(url.as_str())
             .version(hyper::Version::HTTP_2)
@@ -132,6 +135,11 @@ impl Session<'_> {
         {
             return Err(Error::Connection);
         }
+        Ok(response)
+    }
+
+    pub(crate) async fn call<T: Call>(&mut self, request: T) -> Result<T::Reply, Error> {
+        let response = self.request(T::METHOD, request).await?;
         let (head, body) = response.into_parts();
         let body = Limited::new(body, 16 * 1024 * 1024)
             .collect()
@@ -152,21 +160,25 @@ impl Session<'_> {
     }
 }
 
+pub(crate) fn runtime() -> Result<&'static tokio::runtime::Runtime, Error> {
+    RUNTIME
+        .get_or_init(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+                .map_err(|_| ())
+        })
+        .as_ref()
+        .map_err(connection)
+}
+
 impl Wallet {
     pub(crate) fn run<T>(
         &self,
         task: impl std::future::Future<Output = Result<T, Error>>,
     ) -> Result<T, Error> {
-        let rt = RUNTIME
-            .get_or_init(|| {
-                tokio::runtime::Builder::new_multi_thread()
-                    .worker_threads(2)
-                    .enable_all()
-                    .build()
-                    .map_err(|_| ())
-            })
-            .as_ref()
-            .map_err(connection)?;
+        let rt = runtime()?;
         let timeout = if self.uses_tor() { 120 } else { 30 };
         rt.block_on(async {
             tokio::time::timeout(Duration::from_secs(timeout), task)
@@ -244,10 +256,13 @@ impl Wallet {
         let authority = self.server()?;
         let url = Url::parse(&format!("https://{authority}/")).map_err(connection)?;
         let stream = self.tls(&url, true).await?;
-        let (sender, conn) =
-            hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(stream))
-                .await
-                .map_err(connection)?;
+        let (sender, conn) = hyper::client::conn::http2::Builder::new(TokioExecutor::new())
+            .timer(hyper_util::rt::TokioTimer::new())
+            .keep_alive_interval(Duration::from_secs(60))
+            .keep_alive_timeout(Duration::from_secs(30))
+            .handshake(TokioIo::new(stream))
+            .await
+            .map_err(connection)?;
         let driver = AbortOnDrop(
             tokio::spawn(async move {
                 let _ = conn.await;

@@ -8,9 +8,15 @@ Rust owns pairing, authorization, transport, payment parsing, review, submission
 
 Pocket defines two QR formats. The read-only prefix `ldkpocket:1:` precedes a JSON connection object. The payment prefix `ldkpocket:pay:1:` precedes a JSON array containing the endpoint, certificate and macaroon. Trust the QR source because it provides the trust anchor. The CLI creates a new private SVG and refuses to overwrite files. The payment QR authorizes multiple operations. Protect it even after import. The pinned [authorization table](https://github.com/lightningdevkit/ldk-server/blob/350a597a68c959fe890ea52191d412198ce538ae/ldk-server/src/macaroons/authorization.rs) also allows splice-out under payments:send.
 
-A balance profile retains a GetBalances credential. Payment profiles also derive separate permission and method caveats for GetNodeInfo, ListPayments and send and receive calls for BOLT11, BOLT12 and on-chain payments. The original broad token is excluded from the saved profile. The client binds macaroons to requests and checks node identity and network for payments. Balance-only profiles cannot identify the network. Never use an admin credential.
+A balance profile retains a GetBalances credential. Payment profiles also derive separate permission and method caveats for GetNodeInfo, ListPayments, SubscribePaymentEvents and send and receive calls for BOLT11, BOLT12 and on-chain payments. The original broad token is excluded from the saved profile. The client binds macaroons to requests and checks node identity and network for payments. Balance-only profiles cannot identify the network. Never use an admin credential.
 
 Both direct and Arti streams use Rust TLS, server name validation and the supplied certificate as the node trust root. The client uses upstream protobufs and gRPC framing over HTTP/2. Payment calls have no automatic replay. Tor destinations are passed as hostnames to Arti. Tor mode covers configured blockchain servers too. These use public TLS roots. Arti keeps its own protocol state and network cache under Android private no-backup storage.
+
+## Foreground updates
+
+While the activity is resumed, the unlocked payment profile opens one [SubscribePaymentEvents stream](https://github.com/lightningdevkit/ldk-server/blob/350a597a68c959fe890ea52191d412198ce538ae/docs/api-guide.md#event-streaming) over the same pinned transport. Navigation leaves the subscription intact. Lock, profile replacement and leaving the foreground close it. Events are node-wide and best effort. Rust passes only a change signal to Android. The normal refresh checks node identity, updates balances and matches local activity before showing a receipt. Events never submit or retry payments.
+
+Pocket refreshes on connection and payment events. It also checks Lightning requests and pending sends every 30 seconds and Home every two minutes to recover missed updates. During outages, with older profiles or without event permission, checks run every five seconds on payment screens and every 30 seconds on Home. On-chain requests and sends keep five-second checks. Transient stream failures retry with backoff up to one minute. Scheduled background checks retain their separate read credential.
 
 ## Payments and attribution
 

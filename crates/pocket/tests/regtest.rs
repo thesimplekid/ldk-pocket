@@ -1,6 +1,8 @@
 //! Disposable loopback nodes only. No existing configuration or wallets are used.
 use ldk_server_client::{client::LdkServerClient, ldk_server_grpc::api::*};
-use pocket::{PaymentMethod, PaymentStatus, PocketError, ReceiveMode, Wallet};
+use pocket::{
+    PaymentEvents, PaymentMethod, PaymentStatus, PaymentUpdate, PocketError, ReceiveMode, Wallet,
+};
 use std::{
     fs,
     net::TcpListener,
@@ -40,7 +42,7 @@ fn wait(label: &str, mut check: impl FnMut() -> bool) {
 struct Node {
     _server: Process,
     admin: LdkServerClient,
-    pocket: Wallet,
+    pocket: Arc<Wallet>,
     path: String,
     peer: String,
 }
@@ -103,6 +105,7 @@ log_to_file = false
                     "invoices:create",
                     "payments:send",
                     "payments:read",
+                    "events:read",
                     "onchain:send",
                     "onchain:receive",
                 ]
@@ -122,7 +125,7 @@ log_to_file = false
     Node {
         _server: server,
         admin,
-        pocket,
+        pocket: Arc::new(pocket),
         path,
         peer,
     }
@@ -230,6 +233,17 @@ fn payments_on_regtest() {
                 .any(|c| c.is_usable)
         })
     });
+    let next = |stream: &PaymentEvents| {
+        rt.block_on(async {
+            tokio::time::timeout(Duration::from_secs(30), stream.next_update())
+                .await
+                .unwrap()
+        })
+    };
+    let outgoing = a.pocket.clone().subscribe_payments().unwrap();
+    let incoming = b.pocket.clone().subscribe_payments().unwrap();
+    assert_eq!(next(&outgoing), PaymentUpdate::Connected);
+    assert_eq!(next(&incoming), PaymentUpdate::Connected);
     let send = |codes: Vec<pocket::PaymentCode>, n: &str, method: PaymentMethod| {
         let text = codes[0].text.clone();
         let hint = a.pocket.inspect_payment(text.clone()).unwrap();
@@ -265,6 +279,8 @@ fn payments_on_regtest() {
         if method == PaymentMethod::Onchain {
             return;
         }
+        assert_eq!(next(&incoming), PaymentUpdate::Changed);
+        assert_eq!(next(&outgoing), PaymentUpdate::Changed);
         let count = seen.len() + 1;
         wait("Lightning settlement", || {
             [&a, &b].iter().all(|node| {

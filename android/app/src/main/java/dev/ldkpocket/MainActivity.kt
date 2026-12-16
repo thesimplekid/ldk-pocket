@@ -40,24 +40,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) accept(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                snapshotFlow { model.page }
-                    .collectLatest { screen ->
-                        val interval =
-                            when (screen) {
-                                Page.TRACK,
-                                Page.CODE -> 5_000L
-                                Page.HOME -> 30_000L
-                                else -> return@collectLatest
-                            }
-                        while (true) {
-                            delay(interval)
-                            val active = model.wallet ?: continue
-                            if (!model.busy && active.canPay() && model.page == screen)
-                                model.runOperation(background = true) {
-                                    refresh(active, clearMessage = false)
-                                }
-                        }
+                snapshotFlow { model.wallet }.collectLatest { active ->
+                    if (active != null && model.wallet === active && active.canPay()) {
+                        model.monitorPayments(active) { refresh(active, clearMessage = false) }
                     }
+                }
             }
         }
         enableEdgeToEdge()

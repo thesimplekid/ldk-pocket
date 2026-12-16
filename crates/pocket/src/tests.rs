@@ -962,3 +962,66 @@ fn scanned_onchain_txids_update_status_without_refetching_backend() {
     assert_eq!(rows[0].timestamp, 200);
     server.join().unwrap();
 }
+
+#[test]
+fn old_profiles_keep_payments_without_subscribing() {
+    let mut wallet = spending();
+    wallet
+        .0
+        .payments
+        .as_mut()
+        .unwrap()
+        .tokens
+        .remove("SubscribePaymentEvents");
+    let restored = Arc::new(Wallet::restore(wallet.export_for_encryption().unwrap()).unwrap());
+    assert!(restored.can_pay());
+    assert!(matches!(restored.subscribe_payments(), Err(Error::Denied)));
+}
+
+#[test]
+fn subscription_handles_denial_disconnect_and_cancellation() {
+    use PaymentUpdate::*;
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let cert = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into()]).unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("https://{}", listener.local_addr().unwrap());
+        let wallet = Arc::new(Wallet::spending(endpoint, cert.cert.pem(), token()).unwrap());
+        let acceptor = tls_config(&cert);
+        let server = tokio::spawn(async move {
+            for status in [Some("7"), Some("14"), None] {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut conn = h2::server::handshake(acceptor.accept(socket).await.unwrap())
+                    .await
+                    .unwrap();
+                let (request, mut reply) = conn.accept().await.unwrap().unwrap();
+                assert_eq!(
+                    request.uri().path(),
+                    "/api.LightningNode/SubscribePaymentEvents"
+                );
+                let mut response =
+                    http::Response::builder().header("content-type", "application/grpc");
+                if let Some(code) = status {
+                    response = response.header("grpc-status", code);
+                }
+                let _body = reply
+                    .send_response(response.body(()).unwrap(), status.is_some())
+                    .unwrap();
+                // Dropping the handle should close even an idle stream.
+                let _ = tokio::time::timeout(Duration::from_secs(5), conn.accept())
+                    .await
+                    .unwrap();
+            }
+        });
+        for expected in [Unavailable, Disconnected, Connected] {
+            let stream = wallet.clone().subscribe_payments().unwrap();
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(5), stream.next_update())
+                    .await
+                    .unwrap(),
+                expected
+            );
+        }
+        server.await.unwrap();
+    })
+}

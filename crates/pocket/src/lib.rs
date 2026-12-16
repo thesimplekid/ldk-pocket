@@ -13,11 +13,13 @@ mod watch;
 pub use watch::{WatchExport, WatchPoll, poll_watch};
 mod chain;
 pub use chain::*;
+mod events;
 mod ledger;
 mod payments;
 mod storage;
 mod transport;
 use bitcoin::Network;
+pub use events::{PaymentEvents, PaymentUpdate};
 use ldk_server_client::ldk_server_grpc::{api, types};
 pub use ledger::*;
 pub use payments::*;
@@ -92,6 +94,7 @@ impl Drop for Access {
 
 const METHODS: &[(&str, &str)] = &[
     ("GetNodeInfo", "node:read"),
+    ("SubscribePaymentEvents", "events:read"),
     ("ListPayments", "payments:read"),
     ("Bolt11Receive", "invoices:create"),
     ("Bolt12Receive", "invoices:create"),
@@ -446,7 +449,7 @@ impl Wallet {
         let narrowed = Zeroizing::new(
             derive_macaroon(
                 token.trim(),
-                &["permissions = node:read,payments:read,payments:send,invoices:create,onchain:receive,onchain:send".to_owned()],
+                &["permissions = node:read,events:read,payments:read,payments:send,invoices:create,onchain:receive,onchain:send".to_owned()],
             )
             .map_err(|_| Error::Credentials)?,
         );
