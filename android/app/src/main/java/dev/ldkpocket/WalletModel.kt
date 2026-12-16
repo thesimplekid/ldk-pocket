@@ -8,6 +8,34 @@ import javax.crypto.Cipher
 import kotlinx.coroutines.*
 import uniffi.pocket.*
 
+// Confirmation can fail before there is a local activity row.
+internal data class SendIssue(
+    val value: String,
+    val method: PaymentMethod,
+    val status: PaymentStatus,
+    val reason: String?,
+)
+
+internal fun submissionIssue(summary: Summary, error: Exception): SendIssue {
+    // Only definite rejections may be presented as failures.
+    val status =
+        when (error) {
+            is PocketException.Request,
+            is PocketException.Denied,
+            is PocketException.Network,
+            is PocketException.Connection,
+            is PocketException.Tor -> PaymentStatus.FAILED
+            else -> PaymentStatus.UNKNOWN
+        }
+    val reason =
+        when {
+            status == PaymentStatus.FAILED -> error.message
+            error is PocketException.Duplicate -> error.message
+            else -> null
+        }
+    return SendIssue(summary.value, summary.method, status, reason)
+}
+
 internal class WalletModel : ViewModel() {
     var envelope by mutableStateOf<ByteArray?>(null)
     var ready by mutableStateOf(false)
@@ -22,6 +50,7 @@ internal class WalletModel : ViewModel() {
     var hint by mutableStateOf<PaymentHint?>(null)
     var masked by mutableStateOf<Boolean?>(null)
     var attempt by mutableStateOf<String?>(null)
+    var sendIssue by mutableStateOf<SendIssue?>(null)
     var previous = emptyList<String>()
     var result by mutableStateOf<ActivityItem?>(null)
     var scanned by mutableStateOf<Wallet?>(null)
@@ -57,6 +86,7 @@ internal class WalletModel : ViewModel() {
             review?.close()
             review = null
         }
+        if (to != Page.TRACK) sendIssue = null
         if (to != Page.CODE) codes = emptyList()
         if (to == Page.HOME) {
             pending = ""

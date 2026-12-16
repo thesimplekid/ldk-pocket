@@ -422,19 +422,24 @@ class MainActivity : ComponentActivity() {
                                 if (prefs.authSend)
                                     authorize("Pay ${summary.value} · ${summary.method.label()}")
                                 else active
-                            try {
-                                val id = payment.attemptId()
-                                withContext(Dispatchers.IO) { authorized.confirm(path, payment) }
-                                model.attempt = id
-                            } finally {
-                                if (authorized !== active) authorized.close()
-                                if (model.wallet === active) {
-                                    model.navigate(
-                                        if (model.attempt == null) Page.HOME else Page.TRACK
-                                    )
-                                    local(active)
+                            val id = payment.attemptId()
+                            val issue =
+                                try {
+                                    withContext(Dispatchers.IO) { authorized.confirm(path, payment) }
+                                    null
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    submissionIssue(summary, e)
+                                } finally {
+                                    if (authorized !== active) authorized.close()
                                 }
-                            }
+                            if (model.wallet !== active) return@runOperation
+                            model.attempt = id
+                            model.sendIssue = issue
+                            model.navigate(Page.TRACK)
+                            local(active)
+                            if (issue != null) return@runOperation
                             refresh(active)
                         }
                     }
@@ -442,10 +447,9 @@ class MainActivity : ComponentActivity() {
             Page.TRACK ->
                 TrackScreen(
                     model.items.firstOrNull { it.id == model.attempt },
+                    model.sendIssue,
                     hidden,
-                    now,
                     model.busy,
-                    edit,
                     home,
                 )
             Page.SUCCESS -> model.result?.let { ResultScreen(it, hidden, home) }

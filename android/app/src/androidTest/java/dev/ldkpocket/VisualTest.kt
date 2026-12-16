@@ -5,11 +5,31 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import uniffi.pocket.*
 
 class VisualTest {
     @get:Rule val ui = createAndroidComposeRule<GalleryActivity>()
+
+    @Test
+    fun submissionOutcomes() {
+        val summary = Summary(PaymentMethod.BOLT11, "₿500", "demo", "", "", "regtest")
+        val rejected = submissionIssue(summary, PocketException.Request("Expired"))
+        assertEquals(PaymentStatus.FAILED, rejected.status)
+        assertEquals("Expired", rejected.reason)
+        assertEquals(summary.value, rejected.value)
+        assertEquals(summary.method, rejected.method)
+        for (error in listOf(
+            PocketException.Uncertain("Unknown"),
+            PocketException.Duplicate("Duplicate"),
+            PocketException.Storage("Storage"),
+            IllegalStateException(),
+        )) {
+            assertEquals(PaymentStatus.UNKNOWN, submissionIssue(summary, error).status)
+        }
+    }
 
     @Test
     fun gallery() {
@@ -38,6 +58,18 @@ class VisualTest {
                     ui.onNodeWithText("Payment pending").assertIsDisplayed()
                     ui.onNodeWithText("Back home").assertIsDisplayed()
                     ui.onNodeWithText("₿1,200").assertIsDisplayed()
+                }
+                if (scene == GalleryActivity.Scene.FAILED || scene == GalleryActivity.Scene.ERROR) {
+                    if (scene == GalleryActivity.Scene.FAILED) {
+                        ui.onNodeWithText("Payment failed").assertIsDisplayed()
+                        ui.onNodeWithText("The payment request has expired.").assertIsDisplayed()
+                    } else {
+                        ui.onNodeWithText("Payment status unknown").assertIsDisplayed()
+                        ui.onNodeWithText("Check your node", substring = true).assertIsDisplayed()
+                    }
+                    ui.onNodeWithText("Back home").assertIsEnabled()
+                    ui.onNodeWithText("Payment sent").assertDoesNotExist()
+                    ui.onNodeWithText("Payment pending").assertDoesNotExist()
                 }
                 if (scene == GalleryActivity.Scene.RECEIVE) {
                     ui.onNodeWithText("Unified").assertIsSelected()

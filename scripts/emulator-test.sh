@@ -62,7 +62,7 @@ grep -Eq '^OK \([1-9][0-9]* tests?\)' "$work/result"
 mkdir -p "$work/visual" target/visual
 device exec-out run-as dev.ldkpocket tar -C cache/visual -cf - . | tar xf - -C "$work/visual"
 for theme in light dark; do
-    for scene in home masked send amount review pending sent receive code received history settings connection welcome manual pair locked error; do
+    for scene in home masked send amount review pending failed sent receive code received history settings connection welcome manual pair locked error; do
         file="$theme-$scene.png"
         test -s "$work/visual/$file"
         install -m644 "$work/visual/$file" "target/visual/$file"

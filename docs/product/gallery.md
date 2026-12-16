@@ -33,12 +33,12 @@ Unified combines BOLT11 and BOLT12 by default. Select On-chain to generate an ad
 
 ## Payment outcomes
 
-A centered spinner shows that a payment is pending. You can return home and track it in Activity. A confirmed payment shows a check mark. The examples are separate transactions.
+A centered spinner shows that a payment is pending. You can return home and track it in Activity. A red cross marks a failure. An amber warning means the outcome is unknown. Check the node before sending again. A green check marks a confirmed payment. The examples are separate transactions.
 
-| Awaiting settlement | Unknown outcome | Payment sent |
-|:--|:--|:--|
-| ![Awaiting settlement in light mode](screenshots/light-pending.png) | ![Unknown outcome in light mode](screenshots/light-error.png) | ![Payment sent in light mode](screenshots/light-sent.png) |
-| ![Awaiting settlement in dark mode](screenshots/dark-pending.png) | ![Unknown outcome in dark mode](screenshots/dark-error.png) | ![Payment sent in dark mode](screenshots/dark-sent.png) |
+| Awaiting settlement | Failed | Unknown outcome | Payment sent |
+|:--|:--|:--|:--|
+| ![Awaiting settlement in light mode](screenshots/light-pending.png) | ![Failed payment in light mode](screenshots/light-failed.png) | ![Unknown outcome in light mode](screenshots/light-error.png) | ![Payment sent in light mode](screenshots/light-sent.png) |
+| ![Awaiting settlement in dark mode](screenshots/dark-pending.png) | ![Failed payment in dark mode](screenshots/dark-failed.png) | ![Unknown outcome in dark mode](screenshots/dark-error.png) | ![Payment sent in dark mode](screenshots/dark-sent.png) |
 
 ## Pairing
 

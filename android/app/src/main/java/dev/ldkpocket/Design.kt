@@ -116,6 +116,7 @@ internal enum class Glyph(val path: String) {
     Image("M3 4 H21 V20 H3 Z M3 17 L9 11 L14 16 L17 13 L21 17 M15 8 H16"),
     Copy("M8 8 H21 V21 H8 Z M4 16 H3 V3 H16 V4"),
     Share("M5 12 L17 5 M5 12 L17 19 M3 10 H7 V14 H3 Z M16 3 H20 V7 H16 Z M16 17 H20 V21 H16 Z"),
+    Warning("M12 5 V14 M12 18 V19"),
     Check("M4 12 L10 18 L20 6"),
     Delete("M2 12 L8 5 H22 V19 H8 Z M11 9 L17 15 M11 15 L17 9"),
     Close("M6 6 L18 18 M6 18 L18 6"),
@@ -188,10 +189,11 @@ internal fun Primary(
 }
 
 @Composable
-internal fun Title(text: String) {
+internal fun Title(text: String, align: TextAlign = TextAlign.Start) {
     Text(
         text,
         Modifier.semantics { heading() },
+        textAlign = align,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         fontWeight = FontWeight.Bold,
@@ -401,11 +403,12 @@ internal fun Home(
 }
 
 @Composable
-internal fun ColumnScope.PaymentProgress(
+private fun ColumnScope.PaymentStatusContent(
     title: String,
     value: String?,
     method: PaymentMethod?,
-    hint: String? = null,
+    hint: String?,
+    icon: @Composable () -> Unit,
 ) {
     Spacer(Modifier.weight(1f))
     Column(
@@ -413,16 +416,8 @@ internal fun ColumnScope.PaymentProgress(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                modifier = Modifier.fillMaxSize(),
-                color = Orange,
-                strokeWidth = 5.dp,
-                trackColor = well,
-            )
-            Mark(Glyph.Send, 36.dp)
-        }
-        Title(title)
+        icon()
+        Title(title, TextAlign.Center)
         if (value != null) Figure(value)
         if (method != null) Hint(method.label())
         if (hint != null)
@@ -437,26 +432,68 @@ internal fun ColumnScope.PaymentProgress(
 }
 
 @Composable
+internal fun ColumnScope.PaymentProgress(
+    title: String,
+    value: String?,
+    method: PaymentMethod?,
+    hint: String? = null,
+) {
+    PaymentStatusContent(title, value, method, hint) {
+        Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                modifier = Modifier.fillMaxSize(),
+                color = Orange,
+                strokeWidth = 5.dp,
+                trackColor = well,
+            )
+            Mark(Glyph.Send, 36.dp)
+        }
+    }
+}
+
+@Composable
 internal fun ColumnScope.TrackScreen(
     row: ActivityItem?,
+    issue: SendIssue?,
     hidden: Boolean,
-    now: Long,
     busy: Boolean,
-    edit: (String, String) -> Unit,
     home: () -> Unit,
 ) {
-    when (row?.status) {
+    val status = row?.status ?: issue?.status
+    val value = if (hidden) "••••••" else row?.value ?: issue?.value
+    val method = row?.method ?: issue?.method
+    when (status) {
         PaymentStatus.FAILED, PaymentStatus.UNKNOWN -> {
-            val failed = row.status == PaymentStatus.FAILED
-            Title(if (failed) "Payment failed" else "Payment status unknown")
-            ActivityList(listOf(row), hidden, now, false, edit)
-            if (!failed) Problem("Check the payment on your node before sending again.")
+            val failed = status == PaymentStatus.FAILED
+            val reason = issue?.takeIf { it.status == status }?.reason
+            val message =
+                if (failed) reason ?: "The node reported that this payment failed."
+                else {
+                    val detail = reason ?: "This payment may have gone through."
+                    "$detail Check your node before sending again."
+                }
+            PaymentStatusContent(
+                if (failed) "Payment failed" else "Payment status unknown",
+                value,
+                method,
+                message,
+            ) {
+                val colors = MaterialTheme.colorScheme
+                Box(
+                    Modifier.size(88.dp)
+                        .background(if (failed) colors.error else Color(0xFFFFC14D), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (failed) Mark(Glyph.Close, 52.dp, colors.onError)
+                    else Mark(Glyph.Warning, 46.dp, Coal)
+                }
+            }
         }
         else ->
             PaymentProgress(
-                if (row?.status == PaymentStatus.PENDING) "Payment pending" else "Checking payment",
-                if (hidden) "••••••" else row?.value,
-                row?.method,
+                if (status == PaymentStatus.PENDING) "Payment pending" else "Checking payment",
+                value,
+                method,
                 "You can follow this payment in Activity. Pocket won’t send it again.",
             )
     }
@@ -594,17 +631,18 @@ internal fun ActivityList(
 }
 
 @Composable
-internal fun ResultScreen(row: ActivityItem, hidden: Boolean, done: () -> Unit) {
+internal fun ColumnScope.ResultScreen(row: ActivityItem, hidden: Boolean, done: () -> Unit) {
     val view = LocalView.current
     val scale = remember { Animatable(.7f) }
     LaunchedEffect(row.id) {
         view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
         scale.animateTo(1f, tween(220))
     }
-    Column(
-        Modifier.fillMaxWidth().padding(top = 64.dp, bottom = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+    PaymentStatusContent(
+        if (row.outgoing) "Payment sent" else "Payment received",
+        if (hidden) "••••••" else row.value,
+        row.method,
+        "Confirmed",
     ) {
         Box(
             Modifier.size(90.dp)
@@ -617,11 +655,8 @@ internal fun ResultScreen(row: ActivityItem, hidden: Boolean, done: () -> Unit) 
         ) {
             Mark(Glyph.Check, 48.dp, MaterialTheme.colorScheme.surface)
         }
-        Title(if (row.outgoing) "Payment sent" else "Payment received")
-        Figure(if (hidden) "••••••" else row.value)
-        Hint(row.method.label() + " · Confirmed")
     }
-    Primary("Done", click = done)
+    Primary("Back home", click = done)
 }
 
 @Composable

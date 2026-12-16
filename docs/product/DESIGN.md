@@ -18,4 +18,4 @@ Review both themes with fictional data only. Keep normal screenshot blocking int
 
 ## Feedback
 
-A keypad press uses Android's keyboard tap feedback. Expanding an activity row or fee controls reveals more information in place. A matched success scales the check from 70% to full size over 220 ms and requests Android's confirmation feedback once on entry. Compose follows the system duration scale. With animations disabled, the final state still includes a check and a text label. Pending, unknown and failed payments do not trigger the confirmation cue.
+A keypad press uses Android's keyboard tap feedback. Expanding an activity row or fee controls reveals more information in place. A matched success scales the check from 70% to full size over 220 ms and requests Android's confirmation feedback once on entry. Compose follows the system duration scale. With animations disabled, the final state still includes a check and a text label. Pending, unknown and failed payments do not trigger the confirmation cue. Show a red cross with a reason for confirmed failures and an amber warning for uncertain outcomes. Keep the amount masked when privacy mode is active.

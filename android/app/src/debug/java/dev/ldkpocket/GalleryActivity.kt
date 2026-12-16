@@ -24,6 +24,8 @@ class GalleryActivity : ComponentActivity() {
         AMOUNT,
         REVIEW,
         PENDING,
+        FAILED,
+        ERROR,
         SENT,
         RECEIVE,
         CODE,
@@ -35,7 +37,6 @@ class GalleryActivity : ComponentActivity() {
         MANUAL,
         PAIR,
         LOCKED,
-        ERROR,
     }
 
     var scene by mutableStateOf(Scene.HOME)
@@ -177,7 +178,20 @@ class GalleryActivity : ComponentActivity() {
                                         scene = Scene.SENT
                                     }
                                 Scene.PENDING ->
-                                    TrackScreen(rows[3], false, now, false, { _, _ -> }, ::home)
+                                    TrackScreen(rows[3], null, false, false, ::home)
+                                Scene.FAILED ->
+                                    TrackScreen(
+                                        null,
+                                        SendIssue(
+                                            "₿1,200",
+                                            PaymentMethod.BOLT11,
+                                            PaymentStatus.FAILED,
+                                            "The payment request has expired.",
+                                        ),
+                                        false,
+                                        false,
+                                        ::home,
+                                    )
                                 Scene.SENT,
                                 Scene.RECEIVED ->
                                     ResultScreen(
@@ -239,13 +253,8 @@ class GalleryActivity : ComponentActivity() {
                                         ::home,
                                     )
                                 Scene.LOCKED -> Locked(false, ::home)
-                                Scene.ERROR -> {
-                                    Title("Payment status")
-                                    Problem(
-                                        "The node may have paid. Check its payment status before sending again."
-                                    )
-                                    ActivityList(listOf(rows.last()), false, now, false) { _, _ -> }
-                                }
+                                Scene.ERROR ->
+                                    TrackScreen(rows.last(), null, false, false, ::home)
                             }
                         }
                         if (scene == Scene.SEND)
