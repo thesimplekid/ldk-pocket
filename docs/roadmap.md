@@ -15,6 +15,7 @@ A checked slice has Rust, UniFFI and Android code. Test gates below track verifi
 - [x] Embedded Arti transport with no direct fallback for the node or optional chain backend.
 - [x] Foreground sync and optional locked checks with a separate read-only credential and generic alerts.
 - [x] Nix development shells, host checks, ARM64 debug and unsigned release recipes.
+- [x] Run host checks, flake checks and the bindings and APK verification in CI.
 
 ## Verification and distribution
 

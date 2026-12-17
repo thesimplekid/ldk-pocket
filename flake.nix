@@ -58,7 +58,12 @@
     };
     androidPackages = with pkgs; [ rust jdk21 just sdk unzip python3 ] ++ [ gradle ];
   in {
-    packages.${system} = { default = pair; inherit pair gradle; };
+    packages.${system} = {
+      default = pair;
+      inherit pair gradle;
+      # CI cache publishing and warm-up.
+      attic-client = pkgs.attic-client;
+    };
     checks.${system} = {
       inherit pair;
       format = pkgs.runCommand "rustfmt" { nativeBuildInputs = [ rust ]; } ''

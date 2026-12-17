@@ -2,6 +2,16 @@
 
 The intended channels are GitHub Releases and Zapstore. Publishing, release signing and device installation are operator actions. No release has been published from this workspace.
 
+## Continuous integration
+
+[CI](../.github/workflows/ci.yml) runs on every pull request and push to `main` on the self-hosted `rith-nix` runner, which provides Nix and the Attic substituters. Forgejo on `git.cashu.dev` executes the same workflow. It verifies changes, builds nothing for distribution and publishes nothing:
+
+- `Rust checks` — `just check` (format, clippy and the host suite with the `pair` feature).
+- `Flake checks` — `nix flake check`, covering the `pair` package and rustfmt.
+- `Android checks` — the JVM bindings tests, then `just check-apks` to build the ARM64 debug and unsigned release APKs and verify signatures, alignment, payload, permissions, demo activity and architecture.
+
+Pushes to `main` also push the development shells and flake checks to the Attic cache when the `ATTIC_TOKEN` repository secret is set; without it the push steps skip. CI never signs, and it never produces the staged, signed APK that Zapstore and GitHub Releases require.
+
 ## Candidate
 
 1. Complete the [verification gates](roadmap.md). Record the source revision, Android version code, version name and supported LDK Server revision. Increment the Android version code for updates.
